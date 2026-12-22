@@ -6,10 +6,53 @@
 const canvas=document.getElementById('c');
 const ctx=canvas.getContext('2d');
 if(!ctx){document.getElementById('overlay').textContent='当前浏览器不支持 Canvas 2D，请更换浏览器。';return;}
-let W,H;
-function resize(){W=window.innerWidth;H=window.innerHeight;canvas.width=W;canvas.height=H;}
-window.addEventListener('resize',()=>{resize();redraw=true;player.x=clamp(player.x,player.w/2,Math.max(player.w/2,W-player.w/2));player.y=clamp(player.y,player.h/2,Math.max(player.h/2,H-player.h/2));});
-resize();
+let W,H,resizePending=false;
+function resize(){
+  const width=canvas.clientWidth||window.innerWidth;
+  const height=canvas.clientHeight||window.innerHeight;
+  // Maintain a playable field on short phones and keep large monitors in range.
+  const scale=Math.max(360/width,480/height,Math.min(1,900/height,1600/width));
+  W=Math.round(width*scale);
+  H=Math.round(height*scale);
+  // Limit fill rate independently of physics and CSS layout on Retina and 4K displays.
+  const pixels=quality==='high'?1800000:quality==='low'?760000:1200000;
+  const maxDensity=quality==='high'?2:quality==='low'?1:1.5;
+  const density=Math.min(window.devicePixelRatio||1,maxDensity,Math.sqrt(pixels/(width*height)));
+  canvas.width=Math.round(width*density);
+  canvas.height=Math.round(height*density);
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+}
+function fitField(){
+  resizePending=false;
+  const oldW=W, oldH=H;
+  resize();
+  redraw=true;
+  if(W===oldW&&H===oldH)return;
+  const sx=W/oldW, sy=H/oldH;
+  const move=o=>{
+    if(!o)return;
+    o.x*=sx;
+    o.y*=sy;
+    if(o.type==='arc'){o.tx*=sx;o.ty*=sy;}
+  };
+  for(const group of [bullets,enemies,obstacles,pickups,particles,player.wingmen]){
+    group.forEach(move);
+  }
+  for(const item of [player,echo,well,objective])move(item);
+  for(const boss of [bossObj,bossObj2]){
+    if(!boss)continue;
+    boss.x=clamp(boss.x*sx,boss.w/2+20,W-boss.w/2-20);
+    // Entry and movement are anchored to targetY, independent of screen height.
+    boss.y=Math.min(boss.y,H-boss.h/2);
+  }
+  player.x=clamp(player.x,player.w/2,W-player.w/2);
+  player.y=clamp(player.y,player.h/2,H-player.h/2);
+  mouseX*=sx;
+  mouseY*=sy;
+  if((oldW>oldH)!==(W>H))resetInput();
+  clock.reset();
+}
+window.addEventListener('resize',()=>{resizePending=true;});
 
 /* ═══════════════════════════════════════════════
    SEEDED RNG (for daily challenge)
@@ -27,6 +70,8 @@ const visualInt=(a,b)=>Math.floor(visualRnd(a,b+1));
 ═══════════════════════════════════════════════ */
 const {clamp,dist,norm,fmt,readInt,readArray,createClock,createScheduler,createGrid,createRng}=ZeroDrift;
 const LS=ZeroDrift.createStorage(()=>window.localStorage);
+let quality=LS.get('quality','auto');
+resize();
 const clock=createClock(), scheduler=createScheduler();
 
 // === Spatial hash grid ===
@@ -200,7 +245,18 @@ function drawUlt() {
    INPUT
 ═══════════════════════════════════════════════ */
 const keys={};
-function resetInput(){for(const k in keys)delete keys[k];for(const k in mobileKeys)mobileKeys[k]=false;touchDragging=false;touchId=null;mouseOnCanvas=false;chargeActive=false;chargeTimer=0;document.querySelectorAll('.dpad-btn').forEach(el=>el.classList.remove('pressed'));}
+const controlPointers=new Map();
+function resetInput(){
+  controlPointers.clear();
+  for(const key in keys)delete keys[key];
+  for(const key in mobileKeys)mobileKeys[key]=false;
+  dragging=false;
+  dragPointer=null;
+  mouseOnCanvas=false;
+  chargeActive=false;
+  chargeTimer=0;
+  document.querySelectorAll('.dpad-btn,#fire-btn').forEach(el=>el.classList.remove('pressed'));
+}
 window.addEventListener('blur',()=>{resetInput();clock.reset();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();if(gameRunning&&!gamePaused&&!choosing)togglePause();clock.reset();}});
 window.addEventListener('keydown',e=>{
@@ -216,58 +272,46 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 
 let mouseX=0,mouseY=0,mouseOnCanvas=false;
-window.addEventListener('mousemove',e=>{
-  if(gamePaused||!gameRunning)return;
-  mouseX=e.clientX;
-  mouseY=e.clientY;
+let dragging=false,dragPointer=null;
+function aim(event){
+  const rect=canvas.getBoundingClientRect();
+  mouseX=(event.clientX-rect.left)*W/rect.width;
+  mouseY=(event.clientY-rect.top)*H/rect.height;
   mouseOnCanvas=true;
-});
-window.addEventListener('mouseleave',()=>{mouseOnCanvas=false;});
+}
+function canControl(){
+  return gameRunning&&!gamePaused&&!choosing&&!player.dead;
+}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-
-canvas.addEventListener('mousedown', ()=>{ if(gameRunning&&!gamePaused&&!choosing) chargeActive=true; });
-window.addEventListener('mouseup', ()=>{ if(chargeActive) releaseCharge(); chargeActive=false; });
-
-
-let touchDragging=false;
-let touchId=null;
-canvas.addEventListener('touchstart',e=>{
-  if(!gameRunning||gamePaused||choosing)return;
-  if(touchDragging)return;
-  const t=e.changedTouches[0];
-  if(!mobileKeys.fire)chargeActive=true;
-  touchDragging=true;
-  touchId=t.identifier;
-  mouseX=t.clientX;
-  mouseY=t.clientY;
-  mouseOnCanvas=true;
-  e.preventDefault();
-},{passive:false});
-
-canvas.addEventListener('touchmove',e=>{
-  if(!gameRunning||gamePaused||choosing||!touchDragging)return;
-  for(const t of e.changedTouches){
-    if(t.identifier===touchId){
-      mouseX=t.clientX;
-      mouseY=t.clientY;
-      mouseOnCanvas=true;
-      break;
-    }
-  }
-  e.preventDefault();
-},{passive:false});
-
-canvas.addEventListener('touchend',e=>{
-  for(const t of e.changedTouches){
-    if(t.identifier===touchId){
-      if(chargeActive&&!mobileKeys.fire){releaseCharge();chargeActive=false;}
-      touchDragging=false;
-      touchId=null;
-      break;
-    }
-  }
-  e.preventDefault();
-},{passive:false});
+canvas.addEventListener('pointerdown',event=>{
+  if(!canControl()||dragging||event.button!==0)return;
+  dragPointer=event.pointerId;
+  dragging=true;
+  canvas.setPointerCapture(dragPointer);
+  aim(event);
+  chargeActive=true;
+});
+canvas.addEventListener('pointermove',event=>{
+  if(!canControl())return;
+  if(dragging&&event.pointerId!==dragPointer)return;
+  if(!dragging&&event.pointerType!=='mouse')return;
+  aim(event);
+});
+canvas.addEventListener('pointerleave',event=>{
+  if(!dragging&&event.pointerType==='mouse')mouseOnCanvas=false;
+});
+function finishDrag(event){
+  if(event.pointerId!==dragPointer)return;
+  dragging=false;
+  dragPointer=null;
+  if(mobileKeys.fire)return;
+  if(event.type==='pointerup'&&chargeActive)releaseCharge();
+  chargeActive=false;
+  chargeTimer=0;
+}
+for(const name of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(name,finishDrag);
+}
 
 /* ═══════════════════════════════════════════════
    WEAPON SYSTEM (with levels)
@@ -1156,7 +1200,7 @@ function togglePause(){
   pauseBtnEl.setAttribute('aria-label',gamePaused?'继续游戏':'暂停游戏');
 }
 pauseBtnEl.addEventListener('click',togglePause);
-pauseBtnEl.addEventListener('touchend',e=>{e.preventDefault();togglePause();},{passive:false});
+
 document.getElementById('resumeBtn').addEventListener('click',()=>{if(gamePaused)togglePause();});
 document.getElementById('pauseMenuBtn').addEventListener('click',()=>{
   gamePaused=false;gameRunning=false;gameOver=false;
@@ -1368,7 +1412,7 @@ const perks=new Set();
 const byId=id=>document.getElementById(id);
 let choosing=false, skillDelay=0, revived=false, echo=null, well=null;
 let blastDelay=0, hits=0, bank=0, bossDamaged=false, stageTime=0;
-let redraw=true, slowFrames=0, quality=LS.get('quality','auto');
+let redraw=true, slowFrames=0;
 let shake=0, shakeOn=LS.get('shake','1')==='1';
 let audioOn=LS.get('audio','1')==='1', audio, voiceCount=0;
 const zoneIndex=()=>Math.floor((level-1)/3)%5;
@@ -1737,17 +1781,37 @@ function nextLevel(){
    PLAYER UPDATE
 ═══════════════════════════════════════════════ */
 const mobileKeys={up:false,down:false,left:false,right:false,fire:false};
-window.addEventListener('touchcancel',resetInput);
-function setupMobile(){
-  const map={'dpad-up':'up','dpad-down':'down','dpad-left':'left','dpad-right':'right'};
-  for(const [id,dir] of Object.entries(map)){const el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();if(!gameRunning||gamePaused||choosing)return;mouseOnCanvas=false;mobileKeys[dir]=true;el.classList.add('pressed');},{passive:false});el.addEventListener('touchend',e=>{e.preventDefault();mobileKeys[dir]=false;el.classList.remove('pressed');},{passive:false});}
-  document.getElementById('fire-btn').addEventListener('touchstart',e=>{e.preventDefault();if(!gameRunning||gamePaused||choosing)return;mobileKeys.fire=true;chargeActive=true;},{passive:false});
-  document.getElementById('fire-btn').addEventListener('touchend',e=>{e.preventDefault();if(mobileKeys.fire&&chargeActive)releaseCharge();mobileKeys.fire=false;chargeActive=false;},{passive:false});
-  byId('skill-btn').addEventListener('touchstart',e=>{e.preventDefault();useSkill();},{passive:false});
-  document.getElementById('bomb-btn').addEventListener('touchstart',e=>{e.preventDefault();useBomb();},{passive:false});
-  document.getElementById('ult-btn').addEventListener('touchstart',e=>{e.preventDefault();useUlt();},{passive:false});
+function bindHold(id,key){
+  const button=byId(id);
+  button.addEventListener('pointerdown',event=>{
+    if(!canControl()||event.button!==0||controlPointers.has(key))return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    controlPointers.set(key,event.pointerId);
+    mobileKeys[key]=true;
+    button.classList.add('pressed');
+    if(key==='fire')chargeActive=true;
+    else mouseOnCanvas=false;
+  });
+  function finish(event){
+    if(controlPointers.get(key)!==event.pointerId)return;
+    controlPointers.delete(key);
+    mobileKeys[key]=false;
+    button.classList.remove('pressed');
+    if(key!=='fire')return;
+    if(event.type==='pointerup'&&chargeActive)releaseCharge();
+    chargeTimer=0;
+    chargeActive=false;
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    button.addEventListener(name,finish);
+  }
 }
-setupMobile();
+for(const direction of ['up','down','left','right'])bindHold('dpad-'+direction,direction);
+bindHold('fire-btn','fire');
+byId('skill-btn').addEventListener('click',useSkill);
+byId('bomb-btn').addEventListener('click',useBomb);
+byId('ult-btn').addEventListener('click',useUlt);
 
 function updatePlayer(){
   if(player.dead)return;
@@ -2254,7 +2318,7 @@ function buildMainMenu(){
         <p id="diff-desc"></p>
         <button class="btn" id="startBtn">开始巡航　 ↗</button>
         <div class="modes"><button id="endlessBtnMenu">∞ 无尽模式</button><button id="dailyBtn">今日挑战</button></div>
-        <p class="keys">拖动或 WASD 移动 · 自动射击 · 长按蓄力<br>Q 炸弹　F 战机技能　R 终极炮　Esc 暂停</p>
+        <p class="keys"><span class="desktop-help">鼠标或 WASD 移动 · 自动射击 · 长按蓄力<br>Q 炸弹　F 战机技能　R 终极炮　Esc 暂停</span><span class="touch-help">拖动战机或按方向键移动 · 自动射击<br>长按蓄力后松开 · 点击技能键释放</span></p>
       </section>
       <section class="vessel">
         <canvas id="hangar" width="540" height="340"></canvas>
@@ -2330,7 +2394,7 @@ function buildMainMenu(){
     showPickupFlash('已装备标准战机');
   };
   byId('quality').value=quality;
-  byId('quality').onchange=e=>{quality=e.target.value;LS.set('quality',quality);redraw=true;};
+  byId('quality').onchange=e=>{quality=e.target.value;LS.set('quality',quality);resizePending=true;};
   byId('audio').checked=audioOn;
   byId('audio').onchange=e=>{audioOn=e.target.checked;LS.set('audio',+audioOn);enableSound();note(440,.2,.04);};
   byId('shake').checked=shakeOn;
@@ -2387,6 +2451,7 @@ function draw(){
 
 let lastDraw=0;
 function loop(now){
+  if(resizePending)fitField();
   const running=gameRunning&&!gamePaused&&!choosing;
   const ticks=clock.advance(now,running,()=>{
     frameCount++;

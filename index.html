@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>零界巡航 V6 · 深空异变 · Zero-Drift</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="field"><canvas id="c"></canvas></div>
 <div id="ui">
   <div id="mission"></div><div id="skill-status"></div>
   <div id="topbar">
@@ -54,12 +54,10 @@
 <div id="choices" role="dialog" aria-label="选择强化"></div>
 <div id="mobile-controls">
   <div class="dpad"><div class="dpad-btn" id="dpad-up">▲</div><div class="dpad-btn" id="dpad-left">◀</div><div class="dpad-btn" id="dpad-right">▶</div><div class="dpad-btn" id="dpad-down">▼</div></div>
-  <div style="display:flex;flex-direction:column;align-items:flex-end">
-    <div style="display:flex;flex-direction:row;">
-      <div id="skill-btn"></div><div id="ult-btn">终极</div>
-      <div id="bomb-btn">炸弹</div>
-    </div>
-    <div id="fire-btn">蓄力</div>
+  <div class="actions">
+      <button id="skill-btn"></button><button id="ult-btn">终极</button>
+      <button id="bomb-btn">炸弹</button>
+    <button id="fire-btn">蓄力</button>
   </div>
 </div>
 <div class="pickup-flash" id="pickup-flash"></div>

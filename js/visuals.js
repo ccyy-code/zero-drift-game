@@ -166,7 +166,8 @@
   let sky,skyZone;
   Z.scene=function(c,w,h,zone,time,low){
     if(!document.createElement)return;
-    const width=Math.min(1440,w), height=Math.min(960,h);
+    const scale=Math.min(1,1440/w,960/h);
+    const width=Math.round(w*scale),height=Math.round(h*scale);
     if(!sky||zone!==skyZone||sky.width!==width||sky.height!==height){
       sky=backdrop(width,height,zone);
       skyZone=zone;

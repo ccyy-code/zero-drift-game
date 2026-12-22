@@ -49,6 +49,14 @@ function runRegression(load,check){
   function t(name,fn){fn();tests.push(name);}
   const A=root.testApi;
   t('60/120 Hz fixed-step equivalence',()=>{for(const hz of [30,60,120,144]){const c=Z.createClock();let n=0;for(let i=0;i<=hz;i++)c.advance(i*1000/hz,true,()=>n++);check(n===60,hz+'Hz: '+n);}});
+  t('rounded 60 Hz timestamps render one step per refresh',()=>{
+    const clock=Z.createClock();
+    clock.advance(0,true,()=>{});
+    for(let i=1;i<=600;i++){
+      const timestamp=Math.round(i*10000/60)/10;
+      check(clock.advance(timestamp,true,()=>{})===1);
+    }
+  });
   t('scheduler cancellation and pause',()=>{const s=Z.createScheduler();let n=0;s.after(2,()=>n++);s.tick();check(n===0);s.clear();s.tick();check(n===0);s.after(1,()=>n++);s.tick();check(n===1);});
   t('storage validation and namespace isolation',()=>{check(Z.readArray('{bad').length===0);check(Z.readInt('999',3)===3);check(Z.readInt('-5')===0);const s=Z.createStorage(()=>localStorage);s.set('hi',10);s.clear();check(data.get('other_project')==='keep');check(!data.has('tf2_hi'));const blocked=Z.createStorage(()=>{throw Error('blocked');});blocked.set('a',4);check(blocked.get('a')==='4');});
   t('seeded RNG and extended spatial range',()=>{const a=Z.createRng(123),b=Z.createRng(123);for(let i=0;i<100;i++)check(a()===b());const g=Z.createGrid();const o={x:250,y:0};g.insert(o);check(g.query(0,0,300).includes(o));});

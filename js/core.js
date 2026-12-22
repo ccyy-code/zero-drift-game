@@ -10,7 +10,9 @@
       if(last===null){last=now;return 0;}
       acc+=Math.max(0,Math.min(now-last,step*maxSteps));last=now;
       let count=0;
-      while(acc+1e-7>=step&&count<maxSteps){acc-=step;count++;if(tick()===false){acc=0;break;}}
+      // RAF timestamps like 16.6/16.7 ms should not alternate skipped and double frames.
+      // Retain any fractional debt so the simulation still tracks elapsed time.
+      while(acc+0.25>=step&&count<maxSteps){acc-=step;count++;if(tick()===false){acc=0;break;}}
       return count;
     }};
   };

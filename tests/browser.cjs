@@ -3,8 +3,9 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({headless:true});
   try{
-    for(const viewport of [{width:1280,height:720},{width:390,height:844}]){
-      const context=await browser.newContext({viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500});
+    for(const [width,height,touch] of [[1280,720,false],[390,844,true],[820,1180,true],[320,568,true]]){
+      const viewport={width,height};
+      const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1});
       const page=await context.newPage(),errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.addInitScript(()=>{
@@ -21,7 +22,29 @@ const assert=require('node:assert/strict');
       await page.locator('#startBtn').click();await page.waitForTimeout(400);
       assert.equal(await page.locator('#overlay').isVisible(),false);
       assert.match(await page.locator('#hp-label').textContent(),/18/);
-      if(viewport.width<500){
+      async function checkLayout(){
+        assert.equal(await page.locator('#mobile-controls').isVisible(),touch);
+        const layout=await page.evaluate(()=>{
+          const rect=id=>document.getElementById(id).getBoundingClientRect();
+          const canvas=document.querySelector('#c');
+          const controls=['pause-btn','hiVal','hp-bar','weapon-display','bombs-display','dpad-left','dpad-right','dpad-up','dpad-down','skill-btn','fire-btn','ult-btn','bomb-btn'];
+          const errors=[];
+          for(const [index,id] of controls.entries()){
+            const box=rect(id);
+            if(!box.width)continue;
+            if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight)errors.push(id+' clipped');
+            for(const other of controls.slice(index+1)){
+              const next=rect(other);
+              if(next.width&&box.left<next.right&&box.right>next.left&&box.top<next.bottom&&box.bottom>next.top)errors.push(id+' overlaps '+other);
+            }
+          }
+          if(canvas.width*canvas.height>1810000)errors.push('canvas too large');
+          return errors;
+        });
+        assert.deepEqual(layout,[]);
+      }
+      await checkLayout();
+      if(touch){
         const client=await context.newCDPSession(page);
         const touchPoints=[];
         for(const id of ['dpad-left','fire-btn']){
@@ -38,7 +61,17 @@ const assert=require('node:assert/strict');
       }
       await page.waitForFunction(()=>document.getElementById('skill-btn').textContent.endsWith('s'));
       await page.locator('#pause-btn').click();assert.equal(await page.locator('#pause-overlay').isVisible(),true);
+      await page.setViewportSize(touch?{width:height,height:width}:{width:2560,height:1440});
+      await page.waitForTimeout(150);
       await page.locator('#resumeBtn').click();assert.equal(await page.locator('#pause-overlay').isVisible(),false);
+      await checkLayout();
+      if(touch){
+        await page.locator('#bomb-btn').tap();
+        await page.waitForFunction(()=>document.querySelector('#bombs-display').textContent.endsWith('2'));
+      }
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(150);
+      await checkLayout();
       await page.locator('#pause-btn').click();await page.locator('#pauseMenuBtn').click();
       for(const id of ['endlessBtnMenu','dailyBtn']){
         await page.locator('#'+id).click();await page.waitForTimeout(250);
