@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Share Tech Mono',monospace;}
 canvas{display:block;margin:0 auto;}
@@ -119,3 +118,125 @@ canvas{display:block;margin:0 auto;}
 .pause-sub{font-size:12px;color:rgba(0,255,255,0.45);letter-spacing:4px;margin-bottom:28px;text-align:center;}
 @media(max-width:600px){#pause-btn{right:8px;top:8px;width:44px;height:44px;font-size:20px;}}
 #buff-hud{opacity:0.95;text-shadow:0 0 8px rgba(0,0,0,0.4);}
+
+/* Flight deck */
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#eff8ff}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #ffdb86;outline-offset:3px}
+[hidden]{display:none!important}
+#overlay{padding:24px 0;background:linear-gradient(90deg,#030c1bee,#05152944 76%);backdrop-filter:none}
+#deck{margin:auto;width:min(1080px,87vw);display:grid;grid-template-columns:42% 58%;align-items:center;row-gap:5vh}
+.launch{max-width:400px}
+.launch small,#choices small{font:600 14px monospace;letter-spacing:5px;color:#76e6ff}
+#deck h1{font:900 clamp(46px,6.4vw,86px)/1.25 system-ui,sans-serif;letter-spacing:.02em;text-align:left;color:#fff;text-shadow:0 5px 35px #329afa48;margin:12px 0 0}
+.edition{font-weight:500;letter-spacing:.55em;font-size:19px;color:#b1cbea;margin-bottom:clamp(20px,6vh,65px)}
+.difficulty,.modes,nav{display:flex;gap:8px}
+#deck button,.drawer button,select,#cards button{background:#0b1a30dc;border:1px solid #97c9f640;border-radius:7px;padding:12px 16px;font-size:14px;transition:background .15s;letter-spacing:1px}
+#deck button{flex:1;margin:0;box-shadow:none}
+#deck button:hover,.drawer button:hover,#cards button:hover{background:#164366;border-color:#88eaff}
+#deck .active{border-color:#75ddff;color:#9beeff;background:#14405e}
+#diff-desc{margin:10px 0;color:#a8bdd2;min-height:22px;text-align:left;font-size:12px}
+#deck #startBtn{background:#86edfc;color:#06223a;width:100%;font-size:19px;font-weight:800;margin-bottom:10px;padding:15px}
+#deck #startBtn:hover{background:#fff}
+.keys,.vessel p,#perks,.drawer p{font-size:13px;line-height:1.9;color:#b2c8df;margin-top:18px}
+.vessel{text-align:center;position:relative}
+.vessel b{letter-spacing:3px;font-size:16px}
+.vessel p{margin-top:5px}
+#hangar{width:min(100%,540px);animation:float 6s ease-in-out infinite;filter:drop-shadow(0 15px 22px #0281eb55)}
+@keyframes float{50%{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){#hangar{animation:none}}
+nav{grid-column:1/-1;padding-top:16px;border-top:1px solid #adebff35}
+#deck nav button{background:#050f1a99;border-color:transparent;color:#cbe3f7}
+#deck nav button:hover{color:#82f3ff;background:#14324b}
+.drawer{width:min(460px,96vw);padding:16px;background:#061125ee;border:1px solid #a4eaff40;border-radius:14px;margin:auto}
+.drawer button{margin:0 6px 12px 0}
+.drawer h2{font-size:19px;margin:18px 0 10px}
+.drawer p{margin:8px 0 14px}
+.drawer label{display:flex;justify-content:space-between;align-items:center;padding:12px 0}
+.drawer input{accent-color:#6cf;width:22px;height:22px}
+#clearSaveBtn{color:#ff958f}
+.drawer>div>div,.shop-panel,.ach-panel,.daily-panel{width:100%;background:#0c192a;border-color:#31506e}
+.shop-item-desc,.ach-item-cond,.daily-info{color:#a4bfd3;font-size:12px}
+.shop-item.maxed[data-id^="ship"]{opacity:1;cursor:pointer}
+#choices{display:none;position:fixed;inset:0;background:#020918e8;z-index:32;align-items:center;justify-content:safe center;overflow:auto;flex-direction:column;gap:20px;padding:24px}
+#cards{display:flex;gap:14px;max-width:900px}
+#cards button{flex:1;display:flex;flex-direction:column;text-align:left;gap:16px;min-height:185px;padding:22px;background:linear-gradient(145deg,#154065,#06162b)}
+#cards b{font-size:21px;color:#92efff}
+#cards span{line-height:1.6}
+#cards em{font-style:normal;color:#ffce81;font-size:12px}
+#perks{max-width:85vw;text-align:center}
+#ui.critical{box-shadow:inset 0 0 38px #ff424655}
+#topbar{padding:10px 68px 12px 14px}
+#pause-btn{right:10px;top:8px}
+#mission,#skill-status{position:fixed;color:#b0edff;font-size:12px;letter-spacing:1px;text-shadow:0 1px 3px black}
+#mission{top:54px;left:14px}
+#skill-status{bottom:10px;left:14px}
+#weapon-display{bottom:32px;left:14px;transform:none;padding:3px 9px;gap:4px}
+#weapon-timer{width:44px}
+#charge-bar{bottom:9px}
+#ult-bar{bottom:21px}
+#hp-bar{bottom:46px}
+#bombs-display{left:auto;bottom:16px;right:14px}
+#shield-icon{right:16px;bottom:38px}
+#combo-display{left:auto;right:12px;top:58px;font-size:16px!important;transform:none}
+#endless-badge,#daily-badge{left:14px;top:72px;right:auto;transform:none;letter-spacing:0}
+#boss-bar,#boss-bar2{width:min(37vw,460px)!important;top:58px!important}
+#boss-bar2{top:87px!important}
+#boss-label,#boss-label2{font-size:10px!important;letter-spacing:0!important}
+#skill-btn,#fire-btn,#bomb-btn,#ult-btn{font-size:13px;touch-action:none;margin:3px;pointer-events:auto;font-weight:700}
+#skill-btn{border:1px solid #7cd4ff;border-radius:50%;background:#092143b3;width:52px;height:52px;display:grid;place-items:center;text-align:center;padding:4px}
+#c,#mobile-controls{touch-action:none}
+#fire-btn{margin-right:10px}
+#mobile-controls{bottom:54px}
+#buff-hud{bottom:70px!important}
+.pickup-flash{font-size:16px;white-space:nowrap;top:38%}
+@media(pointer:coarse),(max-width:600px){
+  #mobile-controls{display:flex}
+  #skill-status{display:none}
+}
+@media(max-width:750px){
+  #deck{width:min(92vw,420px);grid-template-columns:1fr;gap:14px}
+  .vessel{grid-row:1}
+  #hangar{width:210px}
+  .launch{max-width:none;text-align:center}
+  #deck h1{font-size:42px;text-align:center;margin-top:2px}
+  #diff-desc{text-align:center;margin:6px}
+  .edition{font-size:14px;margin-bottom:12px}
+  #deck button, .keys{font-size:12px;padding:9px 5px}
+  .keys{margin:0}
+  #deck nav{padding-top:8px}
+  #cards{flex-direction:column;width:100%}
+  #cards button{min-height:0;gap:4px;padding:14px}
+  #topbar{padding:9px 62px 6px 8px}
+  .hud-value{font-size:15px}
+  .hud-label{letter-spacing:1px}
+  #hp-bar,#ult-bar,#charge-bar{width:34vw}
+  #hp-bar{bottom:27px}
+  #ult-bar{bottom:15px}
+  #charge-bar{bottom:5px}
+  #ult-label,#weapon-icon,#weapon-timer{display:none}
+  #weapon-display{left:5px;bottom:8px;flex-direction:column;border:0;background:none}
+  #weapon-name,#weapon-level-stars{font-size:10px}
+  #mission{top:46px;font-size:10px;left:8px}
+  #combo-display{top:63px;font-size:11px!important}
+  #boss-bar,#boss-bar2{top:86px!important;width:46vw!important;left:26%!important}
+  #boss-bar2{left:74%!important}
+  #shield-icon{bottom:25px;font-size:15px}
+  #bombs-display{bottom:6px}
+  #buff-hud{bottom:195px!important}
+}
+@media(max-height:540px){
+  #mobile-controls{bottom:30px}
+  .dpad,#mobile-controls>div:last-child{transform:scale(.8);transform-origin:bottom}
+  #hangar{max-width:210px}
+  #hp-bar{bottom:34px}
+  #ult-label{display:none}
+}
+#sky{position:fixed;inset:0;width:100%;height:100%;opacity:.72}
+#c{position:relative}
+#mobile-controls:not(.playing){display:none}
+#skill-btn{font-size:11px;line-height:1.15}
+#ach-toast{top:100px;right:10px;padding:7px 10px;max-width:155px}
+#ach-toast .ach-title{display:none}
+#ach-toast .ach-name{font-size:12px}
+#ach-toast .ach-desc{font-size:10px}

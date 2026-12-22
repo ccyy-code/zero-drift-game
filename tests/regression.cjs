@@ -3,17 +3,48 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const game=read('js/game.js').replace(/\}\)\(\);\s*$/, "globalThis.testApi={\n start:startGame,pause:togglePause,draw,end:triggerGameOver,\n step(){frameCount++;update();},queueLevel(){scheduler.after(132,nextLevel);},\n get(){return {coins,level,hp:player.hp,running:gameRunning,bossKills:stats.bossKills,endless:endlessMode,daily:isDailyMode};},\n move(slow){if(slow)obstacles.push({type:'slowzone',x:player.x,y:player.y,r:70,dead:false});keys.d=true;const x=player.x;updatePlayer();keys.d=false;return player.x-x;},\n boss(){const b={dead:false};killBoss(b);killBoss(b);},\n die(){player.hp=1;player.invincible=0;player.shield=false;hitPlayer();},\n seedTrace(){startGame(false,20261207);for(let i=0;i<12;i++){spawnEnemy();spawnPickup(10,10);}return {enemies:enemies.map(e=>[e.x,e.vx,e.vy,e.type,e.eliteType]),pickups:pickups.map(p=>[p.kind,p.weapon,p.buffKey])};}\n};\n})();\n");
-const SOURCES=['js/core.js','js/storage.js','js/config.js'].map(read).join('\n')+'\nconst ZeroDrift=globalThis.ZeroDrift;\n'+game;
+const combat=game.replace('globalThis.testApi={',`
+  globalThis.testApi={
+    bounty(skill){
+      startGame();
+      const initial=coins;
+      const target={x:player.x,y:100,w:24,h:24,hp:1,score:0,isBounty:true,bountyCoins:10};
+      enemies.push(target);
+      if(skill==='bomb')useBomb();
+      if(skill==='charge')nukeCharge(1);
+      if(skill==='beam'){ultCharge=ULT_MAX;useUlt();updateUlt();}
+      killEnemy(target);
+      return [stageKills,stats.totalKills,coins-initial];
+    },
+    healed(){
+      startGame();
+      bossMode=true;
+      hitPlayer();
+      player.hp=MAX_HP;
+      killBoss({});
+      return stats.bossNoDamage;
+    },
+    nextStage(){
+      startGame();
+      killBoss({});
+      for(let i=0;i<135;i++)update();
+      const frozen=choosing&&level===1;
+      document.getElementById('cards').children[0].onclick();
+      return frozen&&level===2&&!choosing&&mission===1;
+    },
+`);
+const SOURCES=['js/core.js','js/storage.js','js/config.js','js/visuals.js'].map(read).join('\n')+'\nconst ZeroDrift=globalThis.ZeroDrift;\n'+combat;
 function runRegression(load,check){
   const els=new Map(),listeners=new Map(),data=new Map([['tf2_ach','{bad'],['tf2_shop_hp','999'],['tf2_coins','-5'],['other_project','keep']]);
   const grad={addColorStop(){}};
   const ctx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad},{get:(o,k)=>k in o?o[k]:()=>{}});
-  function el(id){if(!els.has(id))els.set(id,{style:{},dataset:{},classList:{add(){},remove(){}},getContext:()=>ctx,addEventListener(k,fn){listeners.set(id+':'+k,fn);},setAttribute(){},querySelectorAll:()=>[]});return els.get(id);}
-  const document={getElementById:el,querySelectorAll:()=>[],addEventListener(k,fn){listeners.set('doc:'+k,fn);},hidden:false};
+  function el(id){if(!els.has(id))els.set(id,{children:[],appendChild(child){this.children.push(child);},style:{},dataset:{},classList:{add(){},remove(){}},getContext:()=>ctx,addEventListener(k,fn){listeners.set(id+':'+k,fn);},setAttribute(){},querySelectorAll:()=>[]});return els.get(id);}
+  const document={createElement:()=>({}),getElementById:el,querySelectorAll:()=>[],addEventListener(k,fn){listeners.set('doc:'+k,fn);},hidden:false};
   const localStorage={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
   const window={innerWidth:800,innerHeight:600,localStorage,addEventListener(k,fn){listeners.set('window:'+k,fn);}};
   const root={};
   const Z=load(root,window,document);
+  Z.scene=Z.drawShip=Z.drawShots=()=>{};
   const tests=[];
   function t(name,fn){fn();tests.push(name);}
   const A=root.testApi;
@@ -28,6 +59,11 @@ function runRegression(load,check){
   t('daily run seed repeats enemy and pickup logic',()=>{const a=A.seedTrace(),b=A.seedTrace();check(JSON.stringify(a)===JSON.stringify(b));});
   t('death settlement runs once',()=>{A.start();A.die();for(let i=0;i<100;i++)A.step();check(!A.get().running);const c=A.get().coins;A.end();check(A.get().coins===c);});
   t('endless and daily menu entry',()=>{listeners.get('endlessBtnMenu:click')();check(A.get().endless);A.start(false,20261207);check(A.get().daily);});
+  t('skill rewards settle exactly once',()=>{
+    for(const skill of ['bomb','charge','beam'])assert.deepEqual(A.bounty(skill),[1,1,10]);
+  });
+  t('healing cannot restore a no-damage achievement',()=>check(!A.healed()));
+  t('upgrade selection freezes combat until next mission',()=>check(A.nextStage()));
   return tests;
 }
 function load(root,window,document){

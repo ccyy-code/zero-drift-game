@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>零界巡航 V5 · Zero-Drift</title>
+<title>零界巡航 V6 · 深空异变 · Zero-Drift</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
+  <div id="mission"></div><div id="skill-status"></div>
   <div id="topbar">
     <div class="hud-block"><div class="hud-label">SCORE</div><div class="hud-value" id="scoreVal">000000</div></div>
     <div class="hud-block" style="align-items:center"><div class="hud-label">STAGE</div><div class="hud-value" id="levelVal">01</div></div>
@@ -27,7 +28,7 @@
   <div id="charge-bar"><div id="charge-fill"></div></div>
   
   <div id="ult-bar">
-    <div id="ult-label">⚡ 终极技能 (按 R) ⚡</div>
+    <div id="ult-label">终极炮</div>
     <div id="ult-track"><div id="ult-fill" style="width:0%"></div></div>
   </div>
 
@@ -43,49 +44,29 @@
 </div>
 <button id="pause-btn" aria-label="暂停游戏">⏸</button>
 <div id="pause-overlay">
-  <h2>PAUSED</h2>
+  <h2>暂停</h2><p id="perks"></p>
   <div class="pause-sub">— 游戏已暂停 —</div>
   <button class="btn" id="resumeBtn" style="margin-bottom:12px">▶ 继续游戏</button>
   <button class="btn btn-secondary" id="pauseMenuBtn" style="margin-bottom:16px">🏠 退出到主菜单</button>
   <div style="font-size:11px;color:rgba(0,255,255,0.3);letter-spacing:2px;">ESC 或点击按钮恢复</div>
 </div>
-<div id="overlay">
-  <h1>零界巡航 V5</h1>
-  <div class="sub">Zero-Drift · DEFINITIVE EDITION</div>
-  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;justify-content:center">
-    <button class="diff-btn easy" data-diff="easy">🟢 EASY</button>
-    <button class="diff-btn normal active" data-diff="normal">🔵 NORMAL</button>
-    <button class="diff-btn hard" data-diff="hard">🔴 HARD</button>
-  </div>
-  <div id="diff-desc">🔵 标准：10点血量 · 平衡的挑战体验</div>
-  <div style="color:rgba(255,255,255,0.45);font-size:11px;letter-spacing:2px;margin-bottom:14px;text-align:center;line-height:1.8">
-    鼠标移动控制飞机 &nbsp;|&nbsp; 子弹自动发射 &nbsp;|&nbsp; Q/炸弹键 释放炸弹<br>
-    击杀掉落道具 · 拾取同种武器→升级 · R键 释放终极激光
-  </div>
-  <div id="daily-panel-wrap"></div>
-  <div id="shop-wrap"></div>
-  <div id="ach-wrap"></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:12px">
-  <button class="btn" id="startBtn">▶ 开始游戏</button>
-  <button class="btn btn-secondary" id="endlessBtnMenu">∞ 无尽模式</button>
-  <button class="btn btn-secondary" id="dailyBtn">📅 今日挑战</button>
-  <button class="btn btn-secondary" id="clearSaveBtn" style="border-color:rgba(255,50,50,0.5);color:#f88;">🗑 清空存档</button>
-  </div>
-</div>
+<div id="overlay"></div>
+<div id="choices" role="dialog" aria-label="选择强化"></div>
 <div id="mobile-controls">
   <div class="dpad"><div class="dpad-btn" id="dpad-up">▲</div><div class="dpad-btn" id="dpad-left">◀</div><div class="dpad-btn" id="dpad-right">▶</div><div class="dpad-btn" id="dpad-down">▼</div></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end">
     <div style="display:flex;flex-direction:row;">
-      <div id="ult-btn">⚡</div>
-      <div id="bomb-btn">💣</div>
+      <div id="skill-btn"></div><div id="ult-btn">终极</div>
+      <div id="bomb-btn">炸弹</div>
     </div>
-    <div id="fire-btn">🔥</div>
+    <div id="fire-btn">蓄力</div>
   </div>
 </div>
 <div class="pickup-flash" id="pickup-flash"></div>
 <script src="js/core.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/config.js"></script>
+<script src="js/visuals.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
