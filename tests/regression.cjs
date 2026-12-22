@@ -5,6 +5,18 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const game=read('js/game.js').replace(/\}\)\(\);\s*$/, "globalThis.testApi={\n start:startGame,pause:togglePause,draw,end:triggerGameOver,\n step(){frameCount++;update();},queueLevel(){scheduler.after(132,nextLevel);},\n get(){return {coins,level,hp:player.hp,running:gameRunning,bossKills:stats.bossKills,endless:endlessMode,daily:isDailyMode};},\n move(slow){if(slow)obstacles.push({type:'slowzone',x:player.x,y:player.y,r:70,dead:false});keys.d=true;const x=player.x;updatePlayer();keys.d=false;return player.x-x;},\n boss(){const b={dead:false};killBoss(b);killBoss(b);},\n die(){player.hp=1;player.invincible=0;player.shield=false;hitPlayer();},\n seedTrace(){startGame(false,20261207);for(let i=0;i<12;i++){spawnEnemy();spawnPickup(10,10);}return {enemies:enemies.map(e=>[e.x,e.vx,e.vy,e.type,e.eliteType]),pickups:pickups.map(p=>[p.kind,p.weapon,p.buffKey])};}\n};\n})();\n");
 const combat=game.replace('globalThis.testApi={',`
   globalThis.testApi={
+    counter(){
+      startGame();
+      spawnBullet(player.x,player.y-17,0,0,'enemy','enemy');
+      spawnBullet(player.x,player.y-22,0,0,'enemy','enemy');
+      startBurst();
+      dashStep();
+      const result=[countered,drive,burstCooldown,bullets.filter(b=>b.owner==='enemy').length];
+      powerUp(70);
+      result.push(overdrive);
+      startGame();
+      return [...result,drive,overdrive,burstCooldown,burst,countered];
+    },
     bounty(skill){
       startGame();
       const initial=coins;
@@ -72,6 +84,9 @@ function runRegression(load,check){
   });
   t('healing cannot restore a no-damage achievement',()=>check(!A.healed()));
   t('upgrade selection freezes combat until next mission',()=>check(A.nextStage()));
+  t('one counter per dash, overdrive and restart',()=>{
+    assert.deepEqual(A.counter(),[true,30,42,0,360,0,0,0,0,false]);
+  });
   return tests;
 }
 function load(root,window,document){

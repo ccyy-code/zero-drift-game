@@ -107,19 +107,6 @@ button,select{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid #ffdb86;outline-offset:3px}
 [hidden]{display:none!important}
 #overlay{padding:24px 0;background:linear-gradient(90deg,#030c1bee,#05152944 76%);backdrop-filter:none}
-#deck{margin:auto;width:min(1080px,87vw);display:grid;grid-template-columns:42% 58%;align-items:center;row-gap:5vh}
-.launch{max-width:400px}
-.launch small,#choices small{font:600 14px monospace;letter-spacing:5px;color:#76e6ff}
-#deck h1{font:900 clamp(46px,6.4vw,86px)/1.25 system-ui,sans-serif;letter-spacing:.02em;text-align:left;color:#fff;text-shadow:0 5px 35px #329afa48;margin:12px 0 0}
-.edition{font-weight:500;letter-spacing:.55em;font-size:19px;color:#b1cbea;margin-bottom:clamp(20px,6vh,65px)}
-.difficulty,.modes,nav{display:flex;gap:8px}
-#deck button,.drawer button,select,#cards button{background:#0b1a30dc;border:1px solid #97c9f640;border-radius:7px;padding:12px 16px;font-size:14px;transition:background .15s;letter-spacing:1px}
-#deck button{flex:1;margin:0;box-shadow:none}
-#deck button:hover,.drawer button:hover,#cards button:hover{background:#164366;border-color:#88eaff}
-#deck .active{border-color:#75ddff;color:#9beeff;background:#14405e}
-#diff-desc{margin:10px 0;color:#a8bdd2;min-height:22px;text-align:left;font-size:12px}
-#deck #startBtn{background:#86edfc;color:#06223a;width:100%;font-size:19px;font-weight:800;margin-bottom:10px;padding:15px}
-#deck #startBtn:hover{background:#fff}
 .keys,.vessel p,#perks,.drawer p{font-size:13px;line-height:1.9;color:#b2c8df;margin-top:18px}
 .vessel{text-align:center;position:relative}
 .vessel b{letter-spacing:3px;font-size:16px}
@@ -127,9 +114,6 @@ button:focus-visible{outline:3px solid #ffdb86;outline-offset:3px}
 #hangar{width:min(100%,540px);animation:float 6s ease-in-out infinite;filter:drop-shadow(0 15px 22px #0281eb55)}
 @keyframes float{50%{transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){#hangar{animation:none}}
-nav{grid-column:1/-1;padding-top:16px;border-top:1px solid #adebff35}
-#deck nav button{background:#050f1a99;border-color:transparent;color:#cbe3f7}
-#deck nav button:hover{color:#82f3ff;background:#14324b}
 .drawer{width:min(460px,96vw);padding:16px;background:#061125ee;border:1px solid #a4eaff40;border-radius:14px;margin:auto}
 .drawer button{margin:0 6px 12px 0}
 .drawer h2{font-size:19px;margin:18px 0 10px}
@@ -168,16 +152,6 @@ nav{grid-column:1/-1;padding-top:16px;border-top:1px solid #adebff35}
 #buff-hud{bottom:70px!important}
 .pickup-flash{font-size:16px;white-space:nowrap;top:38%}
 @media(max-width:750px){
-  #deck{width:min(92%,420px);grid-template-columns:1fr;gap:14px}
-  .vessel{grid-row:1}
-  #hangar{width:210px}
-  .launch{max-width:none;text-align:center}
-  #deck h1{font-size:42px;text-align:center;margin-top:2px}
-  #diff-desc{text-align:center;margin:6px}
-  .edition{font-size:14px;margin-bottom:12px}
-  #deck button, .keys{font-size:12px;padding:9px 5px}
-  .keys{margin:0}
-  #deck nav{padding-top:8px}
   #cards{flex-direction:column;width:100%}
   #cards button{min-height:0;gap:4px;padding:14px}
   #topbar{padding:9px 62px 6px 8px}
@@ -203,7 +177,7 @@ nav{grid-column:1/-1;padding-top:16px;border-top:1px solid #adebff35}
   #hp-bar{bottom:34px}
   #ult-label{display:none}
 }
-#sky{position:absolute;inset:0;width:100%;height:100%;opacity:.72}
+#sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.67}
 #ach-toast{top:100px;right:10px;padding:7px 10px;max-width:155px}
 #ach-toast .ach-title{display:none}
 #ach-toast .ach-name{font-size:12px}
@@ -265,31 +239,8 @@ body{overscroll-behavior:none}
   #shield-icon{bottom:24px}
 }
 @media(pointer:coarse){.desktop-help{display:none}}
-@media(min-width:751px) and (orientation:portrait){
-  #deck{grid-template-columns:1fr;width:min(72vw,480px);gap:24px}
-  .vessel{grid-row:1}
-  #hangar{width:min(38vh,410px)}
-  .launch{max-width:none;text-align:center}
-  #deck h1,#diff-desc{text-align:center}
-  .edition{margin-bottom:22px}
-  #cards{flex-direction:column;width:min(500px,90%)}
-  #cards button{min-height:140px}
-}
 @media(max-height:540px) and (orientation:landscape){
   #overlay{padding:8px 0}
-  #deck{width:94%;grid-template-columns:52% 48%;gap:8px 0}
-  .launch,.vessel{grid-row:1;text-align:center}
-  .vessel{grid-column:2}
-  .launch{margin:auto;width:100%}
-  #deck h1{font-size:32px;text-align:center;margin:1px 0}
-  .launch small{font-size:11px}
-  .edition,.keys{display:none}
-  #deck button,#deck #startBtn{padding:6px 4px;font-size:13px;min-height:38px}
-  #deck #startBtn{margin-bottom:6px}
-  #diff-desc{margin:4px 0;min-height:16px;font-size:10px;text-align:center}
-  #deck nav{padding-top:5px}
-  #hangar{width:clamp(130px,50vh,240px)}
-  .vessel p,.vessel b{font-size:11px;letter-spacing:0}
   #mobile-controls{bottom:calc(var(--bottom) + 36px);--action:44px;--pad:44px}
   #topbar{padding:6px 62px 5px 10px}
   .hud-value{font-size:14px}
@@ -326,7 +277,153 @@ body{overscroll-behavior:none}
   .actions{grid-template-columns:repeat(2,var(--action));gap:6px}
   #fire-btn{grid-column:auto;height:var(--action);font-size:13px}
 }
-@media(min-width:751px) and (max-width:1024px) and (orientation:landscape){
-  #deck{width:92%}
-  #deck button{padding:10px 8px}
+
+/* Operation Daybreak */
+:root{--ice:#92edff;--signal:#ff602f;--panel:#091725ed}
+#overlay.base{
+  background:linear-gradient(90deg,#020b16b5,transparent 65%),linear-gradient(0deg,#010a15d9,transparent 28%),url(../art/launch.webp) 58% center/cover no-repeat;
+  padding:0;
 }
+#deck{
+  flex:1 0 auto;width:100%;display:flex;flex-direction:column;justify-content:space-between;
+  padding:clamp(18px,4vh,54px) 6vw;gap:26px;isolation:isolate;position:relative;overflow:hidden;
+}
+#deck::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse at 64% 60%,#88fcff55,transparent 10%),radial-gradient(ellipse at 72% 67%,#99fbff55,transparent 9%);
+  animation:pulse-engine 3s ease-in-out infinite alternate;
+}
+@keyframes pulse-engine{from{opacity:.1}to{opacity:1}}
+.command{display:flex;align-items:center;gap:28px;font-size:13px;color:#d1e2ec;text-shadow:0 2px 8px #000}
+.command strong{margin-right:auto;font:italic 900 16px Arial,sans-serif;letter-spacing:2px;display:flex;align-items:center;color:white}
+.command i{display:inline-block;width:8px;height:21px;background:#fff;box-shadow:11px 0 var(--signal),22px 0 var(--signal);transform:skew(-26deg);margin-right:38px}
+.command b{color:#fff;font:700 16px monospace;letter-spacing:1px}
+.command span:last-child b{color:#ffbd77}
+.launch{width:clamp(325px,30vw,455px)}
+.launch small,#choices small{font:700 12px monospace;letter-spacing:3px;color:var(--ice)}
+.launch small::before{content:"";display:inline-block;width:24px;height:2px;background:currentColor;vertical-align:middle;margin-right:10px}
+#deck h1{
+  font:1000 clamp(65px,6.9vw,106px)/1.2 system-ui,sans-serif;letter-spacing:-.03em;white-space:nowrap;
+  transform:skew(-11deg);text-align:left;color:white;margin:12px 0 8px;text-shadow:0 4px 22px #01152670;
+}
+.edition{font-size:clamp(15px,1.3vw,22px);letter-spacing:.56em;font-weight:700;color:#fff;margin-bottom:clamp(25px,5vh,55px)}
+.edition::after{content:"";display:inline-block;width:62px;height:9px;background:repeating-linear-gradient(115deg,var(--signal) 0 4px,transparent 4px 8px);margin-left:10px}
+.difficulty,.modes,nav{display:flex;gap:7px}
+#deck button,.drawer button,select,#cards button{
+  font-family:inherit;background:#071827ce;color:#ecfaff;border:1px solid #b6e9ff47;border-radius:3px;
+  padding:12px;font-size:14px;transition:background .16s;letter-spacing:1px;box-shadow:none;text-shadow:none;
+}
+#deck button{flex:1;margin:0}
+#deck button:hover,.drawer button:hover,#cards button:hover{background:#164366;border-color:#88eaff}
+#deck .diff-btn{padding:8px;color:#b8c8d7;font-size:13px}
+#deck .active{border-color:#90e8fd;color:#c8f9ff;background:#13415bcc}
+#diff-desc{margin:10px 0 14px;color:#bcd5e3;text-align:left;font-size:12px;min-height:18px}
+#deck #startBtn{
+  display:flex;align-items:center;justify-content:space-between;color:#fff;background:linear-gradient(110deg,#f84920,#ff7336);
+  clip-path:polygon(0 0,100% 0,100% 73%,96% 100%,0 100%);border:0;border-radius:0;
+  width:100%;font-size:21px;font-weight:850;letter-spacing:4px;margin-bottom:10px;padding:16px 22px;
+}
+#startBtn span{letter-spacing:-2px}
+#deck #startBtn:hover{background:#ff804a;transform:none}
+.keys{font-size:12px;color:#b5ccda;text-shadow:0 1px 4px #001}
+#deck nav{width:fit-content;gap:0}
+#deck nav button{flex:none;border:0;border-right:1px solid #87afc866;border-radius:0;padding:4px 22px;background:transparent;color:#e0f4ff;font-size:14px}
+#deck nav button:first-child{padding-left:0}
+#deck nav button:last-child{border:0}
+#deck nav button:hover{color:var(--ice)}
+.drawer{width:min(560px,96%);border-radius:5px;border-top:3px solid var(--ice);background:#031120f7;padding:22px}
+.drawer button:disabled{color:#96a8b7;cursor:default}
+.drawer h2,#cards b{color:var(--ice)}
+.drawer .vessel{background:radial-gradient(ellipse,#12446190,transparent 70%)}
+#hangar{width:min(65%,330px)}
+.shop-panel,.ach-panel,.daily-panel{max-width:95%;border-radius:4px;margin:auto auto 14px}
+#fleet .shop-panel{margin-top:8px}
+#cards{width:min(94vw,890px)}
+#cards button{background:linear-gradient(140deg,#14314c,#08131f);border-top:3px solid var(--ice);flex:1}
+#cards button:hover{border-color:#ff9262}
+#choices{background:#020b16e8}
+#pause-overlay h2,#overlay:not(.base) h1{color:white!important;text-shadow:none!important;letter-spacing:3px}
+#pause-overlay .btn,#choices .btn,#overlay:not(.base) .btn{border-radius:3px;background:#10364a;color:white;box-shadow:none}
+#pause-overlay #resumeBtn,#overlay:not(.base) #startBtn{background:#eb5629}
+#topbar{background:linear-gradient(#010916d9,transparent)}
+#ui .hud-value,#ui .hud-label,#ui #combo-display,#ui #weapon-level-stars{color:#e7f9ff!important;text-shadow:0 1px 5px #000!important}
+#ui .hud-label{color:#8edced!important}
+#mission,#skill-status,#dash-status{color:#c8eeff;font-size:12px;text-shadow:0 1px 4px #000}
+#dash-status{position:absolute;bottom:10px;left:142px}
+#drive{position:absolute;right:16px;bottom:48px;width:104px;text-align:right;color:var(--ice);font:700 12px monospace}
+#drive>div{height:4px;background:#aecfff33;margin-top:4px}
+#drive-fill{display:block;height:100%;background:currentColor}
+#drive.active{color:#ff9a59}
+#shield-icon{right:135px;bottom:40px}
+#dash-btn{position:absolute;right:0;bottom:calc(var(--action)*1.36 + var(--action) + 12px);pointer-events:auto;
+  width:var(--action);height:var(--action);background:#073a50ca;border:1px solid var(--ice);color:#c0faff;border-radius:50%;font-size:13px;touch-action:none}
+#weapon-display{border:0;border-radius:3px;background:#051326ae}
+#weapon-icon{display:none}
+#hp-fill,#ult-fill,#weapon-timer-bar,#charge-fill{transition:none}
+#obs-warning,.pickup-flash{font-family:inherit;letter-spacing:1px;font-weight:700;text-shadow:0 1px 4px #000}
+@media(any-pointer:coarse){
+  #dash-status{display:none}
+  #drive{bottom:auto;top:50px;right:10px;width:80px;font-size:10px}
+  #combo-display{top:74px}
+  #shield-icon{right:65px;bottom:15px}
+}
+@media(orientation:portrait){
+  #overlay.base{background:linear-gradient(0deg,#020b16 32%,#020b16e6 44%,transparent 65%),linear-gradient(#01091491,transparent 14%),url(../art/launch.webp) 89% 0 / auto 59% no-repeat #020b16}
+  #deck{gap:12px;padding:20px 6vw}
+  .launch{margin:auto auto 0;width:min(100%,435px)}
+  #deck h1{font-size:clamp(48px,13vw,84px);margin:6px 0}
+  .edition{margin-bottom:18px;font-size:14px}
+  #deck nav{margin:10px auto 0}
+  #deck nav button{padding:5px 12px;font-size:13px}
+  #deck nav button:last-child{padding-right:0}
+  .command{gap:12px;font-size:11px}
+  .command strong{font-size:12px}
+  .command b{font-size:13px}
+  .command span:nth-child(2){display:none}
+  #deck::before{display:none}
+  #deck #startBtn{padding:12px 18px}
+  .keys{margin:8px 0 0}
+  #diff-desc{margin:7px 0}
+}
+@media(max-width:460px) and (orientation:portrait){
+  #dash-btn{bottom:calc(var(--action)*2 + 13px)}
+  #drive{bottom:auto;top:50px;right:10px;width:72px;font-size:10px}
+}
+@media(max-height:730px) and (orientation:portrait){
+  #deck{padding:13px 5vw}
+  #deck h1{font-size:42px}
+  .launch small,.keys{display:none}
+  .edition{margin-bottom:12px;font-size:12px}
+  #deck button{padding:8px;min-height:38px}
+  #deck nav{margin-top:0}
+  #deck nav button{padding:4px 10px}
+}
+@media(max-height:650px) and (orientation:landscape){
+  #deck{gap:10px;padding:12px 5vw}
+  .launch{width:clamp(246px,39vw,350px)}
+  #deck h1{font-size:clamp(38px,11vh,62px);margin:2px 0}
+  .edition,.keys{display:none}
+  .command strong,.command span,.command b{font-size:12px}
+  .launch small{font-size:10px}
+  #deck button,#deck .diff-btn,#deck nav button{padding:7px;font-size:12px;min-height:32px}
+  #deck #startBtn{padding:8px 14px;margin-bottom:6px;font-size:16px}
+  #diff-desc{margin:4px 0;font-size:10px}
+  #deck nav button{padding:3px 13px}
+  #dash-btn{right:calc(var(--action)*2 + 6px);bottom:5px}
+  #drive{bottom:auto;top:54px;right:8px;width:74px;font-size:10px}
+  #combo-display{top:78px}
+}
+@media(prefers-reduced-motion:reduce){#deck::before{animation:none}}
+
+.debrief{width:min(94%,460px);margin:auto;padding:clamp(16px,4vw,36px);background:linear-gradient(165deg,#04182992,#03101efa 38%),url(../art/launch.webp) center/cover;border:1px solid #6599af77;border-top:3px solid #55e6ff;text-align:left;color:#f5fbff;letter-spacing:1px}
+.debrief small{font:700 11px monospace;color:#8df5ff;letter-spacing:2px}
+.debrief h2{font-size:clamp(25px,6vw,36px);margin:12px 0 4px}
+.debrief p{font-size:12px;color:#c2d6e8;margin:10px 0 20px}
+#gameover-score{font:bold clamp(38px,9vw,60px) monospace;letter-spacing:4px}
+.metrics{display:flex;justify-content:space-between;border-block:1px solid #aadfff42;padding:14px 0;margin:14px 0;font-size:12px;color:#afcddd}
+.metrics b{display:block;color:white;font:bold 21px monospace;margin-top:6px}
+.metrics span:last-child b{color:#ffaf69}
+.debrief button{width:48%;padding:12px 0;color:white;background:#092339;border:1px solid #7596ad;cursor:pointer;font-size:15px}
+.debrief button:last-child{float:right}
+.debrief #startBtn{width:100%;background:#ff5a24;font-size:19px;font-weight:bold;margin-bottom:10px;border:0}
+.debrief button:hover{filter:brightness(1.2)}

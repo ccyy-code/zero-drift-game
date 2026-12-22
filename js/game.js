@@ -35,6 +35,7 @@ function fitField(){
     o.y*=sy;
     if(o.type==='arc'){o.tx*=sx;o.ty*=sy;}
   };
+  for(const enemy of enemies)if(enemy.flight)enemy.flight.offset*=sx;
   for(const group of [bullets,enemies,obstacles,pickups,particles,player.wingmen]){
     group.forEach(move);
   }
@@ -265,6 +266,7 @@ window.addEventListener('keydown',e=>{
   if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))mouseOnCanvas=false;
   keys[e.key.toLowerCase()]=true;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
+  if(!e.repeat&&e.code==='Space')startBurst();
   if(!e.repeat&&(e.key.toLowerCase()==='q'||e.key.toLowerCase()==='e'))useBomb();
   if(!e.repeat&&e.key.toLowerCase()==='f')useSkill();
   if(!e.repeat&&e.key.toLowerCase()==='r')useUlt(); // Ultimate keybinding
@@ -443,13 +445,22 @@ function drawPlayer(){
   ctx.translate(player.x,player.y);
   ctx.rotate(bank);
   if(player.invincible>0&&frameCount%8<4)ctx.globalAlpha=.55;
-  const tint=SHIPS[activeSkinId].color;
+  const tint=overdrive?'#ffae40':'#43dcff';
+  const length=burst?98:overdrive?70:38;
+  for(const x of [-5,5])ZeroDrift.flare(ctx,x,19+length*.25,10,length,tint);
   ctx.fillStyle=tint;
   for(const x of [-7,7]){
     ctx.beginPath();ctx.moveTo(x-2,11);ctx.lineTo(x+2,11);
     ctx.lineTo(x,25+6*Math.sin(player.thrusterPhase));ctx.fill();
   }
-  ZeroDrift.drawShip(ctx,activeSkinId,tint,31,39);
+  ZeroDrift.drawShip(ctx,activeSkinId,tint,46,50);
+  if(burst||overdrive){
+    ctx.strokeStyle=burst?'#96fcff':'#ffb547';
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(0,0,31,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.arc(0,0,2,0,Math.PI*2);ctx.fill();
   if(player.shield||chargeTimer){
     ctx.strokeStyle=player.shield?'#54ffca':'#ffc957';
     ctx.lineWidth=2;ctx.beginPath();
@@ -626,14 +637,24 @@ function updateEnemies(){
   for(let i=enemies.length-1;i>=0;i--){
     const e=enemies[i];if(e.dead){enemies.splice(i,1);continue;}
     e.phaseTimer++;e.glowPhase+=0.05;if(e.flashTimer>0)e.flashTimer--;
-    if(e.pattern===0){e.x+=e.vx;e.y+=e.vy;}
+    if(e.flight&&e.phaseTimer<190){
+      const t=e.phaseTimer;
+      const path=e.flight;
+      const shift=path.kind===1?Math.sin(t*.024)*.19:path.kind===2?(t-85)*.0024*path.sign:Math.sin(t*.031)*.065;
+      const spacing=Math.min(W*.105,82);
+      const edge=20+path.radius*spacing;
+      const center=clamp(W*(path.origin+shift),edge,W-edge);
+      e.x=center+path.column*spacing;
+      e.y=-40+Math.min(1,t/68)*(H*.28+40)+path.depth+Math.sin(t*.04)*10;
+      if(t>130)e.y+=(t-130)*1.75;
+    }else if(e.pattern===0){e.x+=e.vx;e.y+=e.vy;}
     else if(e.pattern===1){e.x+=Math.sin(e.phaseTimer*0.04)*2.5+e.vx;e.y+=e.vy;}
     else if(e.pattern===2){if(e.phaseTimer%80===0)e.vx=-e.vx;e.x+=e.vx*2;e.y+=e.vy;}
     else{if(e.y<H*0.3){const n=norm(e,player);e.vx+=n.x*0.05;e.vy=Math.max(e.vy,0.5);}e.x+=e.vx;e.y+=e.vy;}
-    if(e.eliteType==='teleporter'&&e.phaseTimer<600&&e.phaseTimer%120===0&&e.phaseTimer>0){ e.x=rnd(e.w,W-e.w);e.y=rnd(50,H*0.5);}
+    if(e.eliteType==='teleporter'&&(!e.flight||e.phaseTimer>=190)&&e.phaseTimer<600&&e.phaseTimer%120===0&&e.phaseTimer>0){ e.x=rnd(e.w,W-e.w);e.y=rnd(50,H*0.5);}
     e.vx=clamp(e.vx,-4,4);if(e.x<e.w/2||e.x>W-e.w/2)e.vx*=-1;
     const diff=DIFFICULTY[currentDiff];
-    if(e.type!=='scout'){
+    if(e.type!=='scout'&&e.y>0&&e.y<H*.88){
       e.shootTimer--;
       if(e.shootTimer<=0){
         e.shootTimer=rndInt(diff.enemyShootMin,diff.enemyShootMax);
@@ -652,7 +673,8 @@ function drawEnemy(e){
   if(e.dead)return;ctx.save();ctx.translate(e.x,e.y);
   const flash=e.flashTimer>0;
   ctx.rotate(Math.PI);
-  ZeroDrift.drawShip(ctx,e.shape,flash?'#fff':e.color,e.w,e.h);
+  ZeroDrift.flare(ctx,0,e.h*.55,12,22,'#ff462d');
+  ZeroDrift.drawShip(ctx,e.shape,flash?'#fff':e.color,e.w*1.32,e.h*1.32);
   ctx.rotate(-Math.PI);
   ctx.fillStyle=e.color;
   if(e.elite){ctx.font='12px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e.label||'★',0,-e.h/2-10);}
@@ -902,31 +924,12 @@ function _drawSingleBoss(b){
   if(!b||b.dead)return;
   ctx.save(); ctx.translate(b.x,b.y);
   const flash=b.flashTimer>0;
-  const hpPct=b.hp/b.maxHp;
-  const col=flash?'#fff':hpPct>0.5?b.def.color:hpPct>0.25?'#f80':'#f44';
-  ctx.shadowColor=flash?'#fff':b.def.color;
-  ctx.shadowBlur=lightweight()?0:5;
-
+  ctx.save();
+  ctx.rotate(b.atkMode==='chaos'?b.glowPhase*.25:Math.PI);
+  ZeroDrift.drawShip(ctx,b.atkMode,flash?'#fff':'#eee',b.w*1.24,b.h*1.22);
+  ctx.restore();
+  ZeroDrift.flare(ctx,0,0,30+Math.sin(b.glowPhase)*8,30,b.phase===2?'#ff6133':'#f03242');
   if(b.atkMode==='amalgam'){
-        ctx.fillStyle='#333';
-        ctx.beginPath();
-        for(let i=0;i<8;i++){
-            const a = i * Math.PI/4 + b.glowPhase*0.5;
-            ctx.lineTo(Math.cos(a)*b.w/2, Math.sin(a)*b.h/2);
-        }
-        ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = `hsl(${(b.phaseTimer*2)%360}, 100%, 60%)`;
-        ctx.lineWidth = 4; ctx.stroke();
-
-        ctx.fillStyle='#f80';
-        const offsets = [[-1,-1], [1,-1], [-1,1], [1,1]];
-        for(let [ox, oy] of offsets){
-            ctx.fillRect(ox*b.w/2.5 - 12, oy*b.h/2.5 - 12, 24, 24);
-            ctx.fillStyle='#fff';
-            ctx.beginPath(); ctx.arc(ox*b.w/2.5, oy*b.h/2.5, 6, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle='#f80';
-        }
-
         // 绘制预警激光（红色闪烁虚线）
         if(b.warnLasers && b.warnLasers.length>0){
           ctx.save();
@@ -960,50 +963,20 @@ function _drawSingleBoss(b){
             // 外层光晕
             ctx.strokeStyle=`rgba(255,120,255,${brightness*0.4})`;
             ctx.lineWidth=22; ctx.shadowColor='#f0f'; ctx.shadowBlur=0;
-            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*800,Math.sin(al.angle)*800);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*600,Math.sin(al.angle)*600);ctx.stroke();
             // 主激光
             ctx.strokeStyle=`rgba(255,30,255,${brightness})`;
             ctx.lineWidth=6; ctx.shadowColor='#f0f'; ctx.shadowBlur=30;
-            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*800,Math.sin(al.angle)*800);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*600,Math.sin(al.angle)*600);ctx.stroke();
             // 核心白线
             ctx.strokeStyle=`rgba(255,255,255,${brightness*0.9})`;
             ctx.lineWidth=2; ctx.shadowBlur=0;
-            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*800,Math.sin(al.angle)*800);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(al.angle)*600,Math.sin(al.angle)*600);ctx.stroke();
           }
           ctx.restore();
         }
 
-        ctx.fillStyle='#4f4';
-        ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle='#000'; ctx.lineWidth=3;
-        ctx.beginPath(); ctx.moveTo(-10,-10); ctx.lineTo(10,10); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(10,-10); ctx.lineTo(-10,10); ctx.stroke();
-
-        ctx.fillStyle='#f0f';
-        ctx.beginPath(); ctx.moveTo(-b.w/2, 0); ctx.lineTo(-b.w/2 - 25, 15); ctx.lineTo(-b.w/2, 25); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(b.w/2, 0); ctx.lineTo(b.w/2 + 25, 15); ctx.lineTo(b.w/2, 25); ctx.fill();
-  } else if(b.atkMode==='original'){
-    ctx.fillStyle=col;
-    ctx.beginPath();ctx.moveTo(0,-b.h/2);ctx.lineTo(b.w/2,0);ctx.lineTo(b.w/2*0.7,b.h/2);ctx.lineTo(-b.w/2*0.7,b.h/2);ctx.lineTo(-b.w/2,0);ctx.closePath();ctx.fill();
-    ctx.fillStyle='rgba(255,0,200,0.6)';ctx.fillRect(-b.w/2-15,-5,15,8);ctx.fillRect(b.w/2,-5,15,8);
-    const cg=0.5+0.5*Math.sin(b.glowPhase*2);ctx.fillStyle=`rgba(255,${Math.floor(cg*200)},255,0.8)`;ctx.beginPath();ctx.arc(0,0,12,0,2*Math.PI);ctx.fill();
-    ctx.fillStyle='rgba(0,0,0,0.5)';ctx.beginPath();ctx.ellipse(0,-b.h/4,12,16,0,0,2*Math.PI);ctx.fill();
-    for(let r=0;r<b.phase+1;r++){ctx.strokeStyle=`rgba(255,0,255,${0.3+r*0.2})`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,b.w/2+r*12+5*Math.sin(b.glowPhase+r),0,2*Math.PI);ctx.stroke();}
-
-  } else if(b.atkMode==='cross'){
-    ctx.fillStyle=col;ctx.fillRect(-b.w/2,-10,b.w,20);ctx.fillRect(-10,-b.h/2,20,b.h);
-    const muzzleColor=`rgba(255,160,0,${0.5+0.5*Math.sin(b.glowPhase*3)})`;
-    ctx.fillStyle=muzzleColor;ctx.beginPath();ctx.arc( b.w/2, 0,8,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.arc(-b.w/2, 0,8,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.arc(0, b.h/2,8,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.arc(0,-b.h/2,8,0,2*Math.PI);ctx.fill();
-    ctx.save();ctx.rotate(b.glowPhase);ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,18,0,2*Math.PI);ctx.stroke();ctx.restore();
-
-  } else if(b.atkMode==='swarm'){
-    ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(0,0,b.w/2,b.h/2,0,0,2*Math.PI);ctx.fill();
-    ctx.strokeStyle='rgba(0,0,0,0.4)';ctx.lineWidth=1.5;
-    for(let hx=-1;hx<=1;hx++){for(let hy=-1;hy<=1;hy++){const px=hx*24, py=hy*22;ctx.beginPath();for(let k=0;k<6;k++){const a=k/6*Math.PI*2;ctx.lineTo(px+Math.cos(a)*10,py+Math.sin(a)*10);}ctx.closePath();ctx.stroke();}}
-    ctx.fillStyle='rgba(0,0,0,0.7)';ctx.beginPath();ctx.arc(-20,b.h/2-6,7,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.arc(20,b.h/2-6,7,0,2*Math.PI);ctx.fill();
-
-  } else if(b.atkMode==='rotlaser'){
-    ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,-b.h/2);ctx.lineTo(b.w/2,0);ctx.lineTo(0,b.h/2);ctx.lineTo(-b.w/2,0);ctx.closePath();ctx.fill();
+  }else if(b.atkMode==='rotlaser'){
     ctx.save();ctx.rotate((b.laserAngle||0)*Math.PI/180);
     const laserCount = b.phase>=2 ? 4 : 2;
     for(let k=0;k<laserCount;k++){
@@ -1012,19 +985,13 @@ function _drawSingleBoss(b){
       ctx.strokeStyle=`rgba(255,255,0,${brightness})`;
       ctx.lineWidth=4;
       ctx.shadowColor='#ff0';ctx.shadowBlur=20;
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*800,Math.sin(a)*800);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*400,Math.sin(a)*400);ctx.stroke();
       ctx.strokeStyle=`rgba(255,255,100,${brightness*0.3})`;
       ctx.lineWidth=12;ctx.shadowBlur=0;
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*800,Math.sin(a)*800);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*400,Math.sin(a)*400);ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle='rgba(255,255,200,0.9)';ctx.beginPath();ctx.arc(0,0,14,0,2*Math.PI);ctx.fill();
-    
-  } else if(b.atkMode==='chaos'){
-    for(let r=0;r<3;r++){ctx.save();ctx.rotate(b.glowPhase*(1+r*0.5)*(r%2===0?1:-1));const ringR=18+r*16;ctx.strokeStyle=`hsla(${r*120},80%,60%,${0.4+0.3*Math.sin(b.glowPhase+r)})`;ctx.lineWidth=4-r;ctx.beginPath();ctx.arc(0,0,ringR,0,2*Math.PI);ctx.stroke();for(let n=0;n<4+r*2;n++){const a=n/(4+r*2)*Math.PI*2;ctx.fillStyle=col;ctx.beginPath();ctx.arc(Math.cos(a)*ringR,Math.sin(a)*ringR,3+r,0,2*Math.PI);ctx.fill();}ctx.restore();}
-    ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,16,0,2*Math.PI);ctx.fill();ctx.fillStyle='rgba(255,255,255,0.8)';ctx.beginPath();ctx.arc(0,0,6,0,2*Math.PI);ctx.fill();
   }
-
   ctx.shadowBlur=0;
   if(b.turrets)for(const part of b.turrets){
     if(part.hp<=0)continue;
@@ -1138,7 +1105,7 @@ function explode(x,y,color,count=20,big=false){
 function updateParticles(){
   for(let i=0;i<particles.length;i++){
     const p=particles[i];p.age++;
-    if(p.type==='arc'){if(p.age>=p.life)p._dead=true;continue;}
+    if(p.type==='arc'||p.type==='wake'){if(p.age>=p.life)p._dead=true;continue;}
     else if(p.type==='ring'){p.r+=p.maxR/p.life;}
     else if(p.type==='floatText'){p.y+=p.vy;}
     else{p.x+=p.vx;p.y+=p.vy;p.vy+=0.06;p.vx*=0.97;}
@@ -1157,6 +1124,13 @@ function drawParticles(){
     const alpha=1-p.age/p.life;
     if(alpha<=0)continue;
     ctx.save();ctx.globalAlpha=alpha;
+    if(p.type==='wake'){
+      ctx.translate(p.x,p.y);
+      ctx.globalAlpha=alpha*.45;
+      ZeroDrift.drawShip(ctx,activeSkinId,'#8ef',46,50);
+      ctx.restore();
+      continue;
+    }
     if(p.type==='arc'){
       ctx.strokeStyle=p.color;ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.tx,p.ty);ctx.stroke();
@@ -1231,6 +1205,11 @@ function setLabel(el,value){
   if(el.textContent!==value)el.textContent=value;
 }
 function updateHUD(){
+  setLabel(byId('dash-btn'),burstCooldown?(burstCooldown/60).toFixed(1):'突进');
+  setLabel(byId('drive-label'),overdrive?'超频 '+Math.ceil(overdrive/60)+'s':'超频 '+drive+'%');
+  byId('drive-fill').style.width=(overdrive?overdrive/3.6:drive)+'%';
+  byId('drive').classList[overdrive?'add':'remove']('active');
+  setLabel(byId('dash-status'),burstCooldown?'突进 '+(burstCooldown/60).toFixed(1)+'s':'空格 · 突进');
   setLabel(scoreEl,fmt(score));
   if(score>hiScore){hiScore=score;LS.set('hi',hiScore);}
   setLabel(hiEl,fmt(hiScore));
@@ -1354,7 +1333,8 @@ function fireWeapon(){
 
   const cd=Math.round(ship.cooldown*slowMod);
   if(ship.shootMode==='default'){
-    spawnBullet(x,top,0,-14,'normal','player');
+    spawnBullet(x-9,top,0,-14,'normal','player');
+    spawnBullet(x+9,top,0,-14,'normal','player');
     player.shootCooldown=cd;
   } else if(ship.shootMode==='viper'){
     spawnBullet(x-12,top, -1.5,-13,'normal','player');
@@ -1438,7 +1418,60 @@ function note(hz,duration,volume,end=hz){
   oscillator.start(t);
   oscillator.stop(t+duration);
 }
+let burst=0,burstCooldown=0,burstX=0,burstY=0;
+let drive=0,overdrive=0,formation=0,countered=false;
+function powerUp(amount){
+  if(overdrive)return;
+  drive=Math.min(100,drive+amount);
+  if(drive<100)return;
+  drive=0;
+  overdrive=360;
+  note(220,.55,.06,1100);
+  showPickupFlash('超频启动 · 6 秒');
+}
+function startBurst(){
+  if(!canControl()||burstCooldown||levelTransitioning)return;
+  const left=keys.a||keys.arrowleft||mobileKeys.left;
+  const right=keys.d||keys.arrowright||mobileKeys.right;
+  const up=keys.w||keys.arrowup||mobileKeys.up;
+  const down=keys.s||keys.arrowdown||mobileKeys.down;
+  let dx=Number(!!right)-Number(!!left);
+  let dy=Number(!!down)-Number(!!up);
+  if(mouseOnCanvas&&Math.hypot(mouseX-player.x,mouseY-player.y)>10){
+    dx=mouseX-player.x;
+    dy=mouseY-player.y;
+  }
+  if(!dx&&!dy)dy=player.y>H*.3?-1:1;
+  const speed=17/Math.hypot(dx,dy);
+  burstX=dx*speed;
+  burstY=dy*speed;
+  burst=8;
+  burstCooldown=108;
+  countered=false;
+  player.invincible=Math.max(player.invincible,24);
+  note(120,.19,.06,920);
+}
+function dashStep(){
+  burst--;
+  player.x=clamp(player.x+burstX,16,W-16);
+  player.y=clamp(player.y+burstY,24,H-24);
+  if(particles.length<145)particles.push({type:'wake',x:player.x,y:player.y,age:0,life:13});
+  for(let i=bullets.length-1;i>=0;i--){
+    const shot=bullets[i];
+    if(shot.owner!=='enemy'||dist(shot,player)>36)continue;
+    bullets.splice(i,1);
+    if(countered)continue;
+    countered=true;
+    powerUp(30);
+    radialShots(14);
+    showPickupFlash('完美反击');
+    burstCooldown=42;
+    note(550,.18,.06,1300);
+  }
+}
 function resetRun(){
+  countered=false;
+  burst=burstCooldown=drive=overdrive=formation=0;
   perks.clear();
   choosing=false;
   skillDelay=blastDelay=hits=bank=shake=stageTime=0;
@@ -1533,6 +1566,7 @@ function killEnemy(e){
   addScore(e.score);
   stageKills++;
   stats.totalKills++;
+  powerUp(combo>=4?12:8);
   addUltCharge(2);
   explode(e.x,e.y,e.color||'#fc7',e.elite?15:6,!!e.elite);
   note(125,.14,.035,28);
@@ -1584,6 +1618,13 @@ function hitEffects(target){
   }
 }
 function tickSystems(){
+  if(burstCooldown)burstCooldown--;
+  if(overdrive){
+    overdrive--;
+    if(frameCount%7===0){
+      for(const side of [-1,1])spawnBullet(player.x+side*20,player.y,side*1.8,-15,'laser');
+    }
+  }
   if(skillDelay)skillDelay--;
   if(blastDelay)blastDelay--;
   if(shake)shake--;
@@ -1626,6 +1667,8 @@ const missions=['清剿','生存','穿越','追击','护送','要塞'];
 let mission,objective,missionGoal;
 function beginMission(){
   stageTime=0;
+  formation=0;
+  spawnTimer=12;
   mission=(level-1)%missions.length;
   missionGoal=mission===0?Math.min(stageKillTarget,65):mission===1?2100:mission===2?1500:1800;
   objective=null;
@@ -1809,6 +1852,7 @@ function bindHold(id,key){
 }
 for(const direction of ['up','down','left','right'])bindHold('dpad-'+direction,direction);
 bindHold('fire-btn','fire');
+byId('dash-btn').addEventListener('click',startBurst);
 byId('skill-btn').addEventListener('click',useSkill);
 byId('bomb-btn').addEventListener('click',useBomb);
 byId('ult-btn').addEventListener('click',useUlt);
@@ -1822,7 +1866,8 @@ function updatePlayer(){
   }
   const spd=player._slowed?player.speed*0.45:player.speed;
   const previousX=player.x;
-  if(mouseOnCanvas){
+  if(burst)dashStep();
+  else if(mouseOnCanvas){
     const dx=mouseX-player.x,dy=mouseY-player.y;
     const md=Math.hypot(dx,dy);
     if(md>1){const ms=Math.min(md,spd*3);player.x=clamp(player.x+dx/md*ms,player.w/2,W-player.w/2);player.y=clamp(player.y+dy/md*ms,player.h/2,H-player.h/2);}
@@ -1838,7 +1883,7 @@ function updatePlayer(){
   const ready=player.shootCooldown<=0;
   fireWeapon();
   if(ready){
-    const fast=perks.has('haste')||(activeSkinId==='viper'&&nearMissTimer>0)||activeBuff==='berserk';
+    const fast=overdrive||perks.has('haste')||(activeSkinId==='viper'&&nearMissTimer>0)||activeBuff==='berserk';
     if(fast)player.shootCooldown=Math.max(1,Math.floor(player.shootCooldown*.75));
     if(frameCount%3===0)note(580,.055,.012,170);
   }
@@ -1981,6 +2026,7 @@ function checkCollisions(){
     else if(!b.nearMissed&&pd < player.w*0.7 + b.r){
       b.nearMissed=true;
       nearMissStreak++;
+      powerUp(6);
       nearMissTimer = 180;
       nearMissMultiplier = Math.min(1 + nearMissStreak*0.1, 3.0);
       showNearMissEffect();
@@ -1995,12 +2041,25 @@ function checkCollisions(){
 ═══════════════════════════════════════════════ */
 function updateSpawn(){
   if(bossMode||mission===2)return;
-  spawnTimer--;
-  if(spawnTimer<=0){
-    const diff=DIFFICULTY[currentDiff];
-    const delay=Math.max(12,diff.spawnDelayBase-level*diff.spawnDelayReduce-Math.floor(score/500)-(endlessMode?level*2:0));
-    spawnTimer=delay;const count=level>=3&&random()<0.3?2:1;
-    for(let i=0;i<count;i++)spawnEnemy(level-1);
+  if(--spawnTimer>0)return;
+  const diff=DIFFICULTY[currentDiff];
+  const cadence=diff.spawnDelayBase*2.25-level*3;
+  spawnTimer=Math.max(72,Math.round(cadence));
+  const kind=formation%3;
+  const sign=formation%2?1:-1;
+  const origin=formation===0 ? .5 : .5+sign*.15;
+  formation++;
+  const count=Math.min(24-enemies.length,level>=4?7:5);
+  for(let i=0;i<count;i++){
+    spawnEnemy(level-1);
+    const enemy=enemies[enemies.length-1];
+    const column=i-(count-1)/2;
+    const depth=kind===0?-Math.abs(column)*24:kind===1?(i%2)*36:column*18;
+    enemy.flight={kind,sign,origin,depth,column,radius:(count-1)/2};
+    enemy.shootTimer=70+i*10;
+    enemy.pattern=0;
+    enemy.vx=column*.26;
+    enemy.vy=Math.max(1.6,enemy.vy);
   }
 }
 
@@ -2009,7 +2068,7 @@ function updateSpawn(){
 ═══════════════════════════════════════════════ */
 function drawBossWarning(){
   if(bossWarning<=0)return;
-  ctx.save();ctx.globalAlpha=(bossWarning%20<10)?0.8:0.3;ctx.fillStyle='#f0f';ctx.font=`bold ${Math.floor(W*0.11)}px Orbitron,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#f0f';ctx.shadowBlur=30;ctx.fillText('!! BOSS !!',W/2,H/2);ctx.restore();
+  ctx.save();ctx.globalAlpha=(bossWarning%20<10)?0.8:0.3;ctx.fillStyle='#f0f';ctx.font=`bold ${Math.min(38,Math.floor(W*.069))}px Orbitron,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#f0f';ctx.shadowBlur=5;ctx.fillText('首领接近',W/2,H/2);ctx.restore();
 }
 
 /* ═══════════════════════════════════════════════
@@ -2058,6 +2117,7 @@ function startGame(endless=false,dailySeed=0){
   
 
   gameRunning=true;gameOver=false;gamePaused=false;
+  overlay.classList.remove('base');
   overlay.style.display='none';
   pauseOverlayEl.style.display='none';
   pauseBtnEl.style.display='flex';
@@ -2069,7 +2129,9 @@ function startGame(endless=false,dailySeed=0){
   if(isDailyMode){byId('daily-badge').textContent='每日 · '+dailySeed;}else{document.getElementById('daily-badge').textContent='';}
 }
 
-function triggerGameOver(){
+function triggerGameOver(){finishRun(false);}
+function triggerVictory(){if(!player.dead)finishRun(true);}
+function finishRun(won){
   if(!gameRunning||gameOver||choosing)return;
   scheduler.clear();resetInput();clock.reset();
   byId('ui').style.visibility='hidden';
@@ -2079,64 +2141,29 @@ function triggerGameOver(){
   pauseOverlayEl.style.display='none';
   pauseBtnEl.style.display='none';
   saveReport();
-  const earned=Math.floor(score/100);coins+=earned;LS.set('coins',coins);
+  const earned=won?Math.floor(score/80)+50:Math.floor(score/100);coins+=earned;LS.set('coins',coins);
   if(isDailyMode){const dk=dailyRunKey;const prev=readInt(LS.get(dk,'0'));if(score>prev){LS.set(dk,score);stats.dailyDone=true;checkAchievements(stats);}}
-  const diff=DIFFICULTY[currentDiff];
-  const earnedCoins=earned;
   overlay.innerHTML=`
-    <h1 style="color:${diff.color};text-shadow:0 0 30px ${diff.color}">GAME OVER</h1>
-    <div class="sub">MODE: ${endlessMode?'ENDLESS':'NORMAL'} · ${diff.name}${isDailyMode?' · DAILY':''}</div>
-    <div id="gameover-score" style="font-family:'Orbitron',monospace;font-size:18px;color:#fa0;text-shadow:0 0 15px #fa0;letter-spacing:3px;margin-bottom:8px;text-align:center">
-      SCORE: ${fmt(score)} &nbsp;|&nbsp; STAGE: ${String(level).padStart(2,'0')}<br>
-      KILLS: ${stats.totalKills} &nbsp;|&nbsp; MAX COMBO: ×${stats.maxCombo}
-    </div>
-    <div style="color:rgba(255,200,0,0.5);font-size:12px;letter-spacing:2px;margin-bottom:6px;text-align:center">HI-SCORE: ${fmt(hiScore)}</div>
-    <div style="color:#fa0;font-family:'Orbitron',monospace;font-size:13px;margin-bottom:16px;text-align:center">+${earnedCoins} 💰 COINS (余额: ${coins})</div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px">
-      <button class="btn" id="startBtn">↻ RETRY</button>
-      <button class="btn btn-secondary" id="endlessBtnGO">∞ ENDLESS</button>
-      <button class="btn btn-secondary" id="menuBtn">🏠 MENU</button>
-    </div><div id="shop-wrap"></div><div id="ach-wrap"></div>`;
+    <section class="debrief">
+      <small>ZERO DRIFT　 /　 ${won?'YOU WIN':'FLIGHT REPORT'}</small>
+      <h2>${won?'破晓行动完成':'本次巡航结束'}</h2>
+      <p>${isDailyMode?'今日挑战':endlessMode?'无尽模式':'破晓行动'}　·　${DIFFICULTY[currentDiff].name}　 /　 第 ${level} 关</p>
+      <div id="gameover-score">${fmt(score)}</div>
+      <div class="metrics">
+        <span>击落<b>${stats.totalKills}</b></span>
+        <span>最高连击<b>×${stats.maxCombo}</b></span>
+        <span>结算金币<b>+${earned}</b></span>
+      </div>
+      <p>历史最高　${fmt(hiScore)}　　 金币余额　${coins}</p>
+      <button id="startBtn">再次出击　 ❯❯</button>
+      <button id="endlessBtnGO">无尽模式</button>
+      <button id="menuBtn">返回基地</button>
+    </section>`;
   overlay.style.display='flex';
   overlay.scrollTop=0;
-  buildShopUI('shop-wrap');
-  buildAchUI('ach-wrap');
-  document.getElementById('startBtn').addEventListener('click',()=>startGame(endlessMode,isDailyMode?dailyRunSeed:0));
-  document.getElementById('endlessBtnGO').addEventListener('click',()=>startGame(true));
-  document.getElementById('menuBtn').addEventListener('click',buildMainMenu);
-}
-
-function triggerVictory(){
-  if(!gameRunning||gameOver||player.dead)return;
-  scheduler.clear();resetInput();clock.reset();
-  byId('ui').style.visibility='hidden';
-  byId('mobile-controls').classList.remove('playing');
-  gameRunning=false;gameOver=true;gamePaused=false;
-  pauseOverlayEl.style.display='none';pauseBtnEl.style.display='none';
-  saveReport();
-  const earned=Math.floor(score/80)+50; coins+=earned; LS.set('coins',coins);
-  if(isDailyMode){const dk=dailyRunKey;const prev=readInt(LS.get(dk,'0'));if(score>prev){LS.set(dk,score);stats.dailyDone=true;checkAchievements(stats);}}
-  const diff=DIFFICULTY[currentDiff];
-  overlay.innerHTML=`
-    <h1 style="color:${diff.color};text-shadow:0 0 30px ${diff.color}">YOU WIN</h1>
-    <div class="sub">MODE: ${endlessMode?'ENDLESS':'NORMAL'} · ${diff.name}${isDailyMode?' · DAILY':''}</div>
-    <div id="gameover-score" style="font-family:'Orbitron',monospace;font-size:18px;color:#fa0;text-shadow:0 0 15px #fa0;letter-spacing:3px;margin-bottom:8px;text-align:center">
-      SCORE: ${fmt(score)} &nbsp;|&nbsp; STAGE: ${String(level).padStart(2,'0')}<br>
-      KILLS: ${stats.totalKills} &nbsp;|&nbsp; MAX COMBO: ×${stats.maxCombo}
-    </div>
-    <div style="color:rgba(255,200,0,0.5);font-size:12px;letter-spacing:2px;margin-bottom:6px;text-align:center">HI-SCORE: ${fmt(hiScore)}</div>
-    <div style="color:#fa0;font-family:'Orbitron',monospace;font-size:13px;margin-bottom:16px;text-align:center">+${earned} 💰 COINS (余额: ${coins})</div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px">
-      <button class="btn" id="startBtn">↻ PLAY AGAIN</button>
-      <button class="btn btn-secondary" id="menuBtn">🏠 MENU</button>
-    </div><div id="shop-wrap"></div><div id="ach-wrap"></div>`;
-  overlay.style.display='flex';
-  overlay.scrollTop=0;
-  buildShopUI('shop-wrap');buildAchUI('ach-wrap');
-  document.getElementById('startBtn').addEventListener('click',()=>startGame(false,isDailyMode?dailyRunSeed:0));
-  document.getElementById('menuBtn').addEventListener('click',buildMainMenu);
+  byId('startBtn').addEventListener('click',()=>startGame(endlessMode,isDailyMode?dailyRunSeed:0));
+  byId('endlessBtnGO').addEventListener('click',()=>startGame(true));
+  byId('menuBtn').addEventListener('click',buildMainMenu);
 }
 
 /* ═══════════════════════════════════════════════
@@ -2169,6 +2196,7 @@ function buildShopUI(targetId='shop-wrap'){
           // 已购买：切换装备
           activeSkinId = id.replace('ship_','');
           LS.set('activeSkin', activeSkinId);
+          if(byId('hangar'))previewShip();
           buildShopUI(targetId);
         } else {
           // 未购买：购买
@@ -2282,21 +2310,11 @@ function previewShip(){
   byId('model').textContent=ship.name+'  /  '+name;
   byId('passive').textContent=description;
   const c=byId('hangar').getContext('2d');
-  c.clearRect(0,0,540,340);
-  c.save();
-  c.translate(270,160);
-  c.rotate(.48);
-  c.scale(5,5);
-  for(const side of [-1,1]){
-    const plume=c.createLinearGradient(0,15,0,52);
-    plume.addColorStop(0,ship.color);
-    plume.addColorStop(1,'transparent');
-    c.fillStyle=plume;
-    c.fillRect(8*side-1.6,16,3.2,36);
-  }
-  ZeroDrift.craft(c,activeSkinId,ship.color);
-  c.restore();
+  ZeroDrift.preview(c,activeSkinId);
 }
+byId('atlas').addEventListener('load',()=>{
+  if(byId('hangar'))previewShip();
+});
 function buildMainMenu(){
   gameRunning=gameOver=gamePaused=false;
   byId('ui').style.visibility='hidden';
@@ -2304,35 +2322,41 @@ function buildMainMenu(){
   redraw=true;
   overlay.style.display='flex';
   overlay.scrollTop=0;
+  overlay.classList.add('base');
   overlay.innerHTML=`
     <main id="deck">
+      <header class="command">
+        <strong><i></i> ZERO DRIFT</strong>
+        <span>最高分　<b>${fmt(hiScore)}</b></span>
+        <span>金币　<b id="credits">${coins}</b></span>
+      </header>
       <section class="launch">
-        <small>ZERO–DRIFT &nbsp; / &nbsp; V6</small>
+        <small>OPERATION　/　DAYBREAK</small>
         <h1>零界巡航</h1>
-        <p class="edition">深 空 异 变</p>
+        <p class="edition">破 晓 行 动</p>
         <div class="difficulty">
           <button class="diff-btn easy" data-diff="easy">简单</button>
           <button class="diff-btn normal" data-diff="normal">标准</button>
           <button class="diff-btn hard" data-diff="hard">困难</button>
         </div>
         <p id="diff-desc"></p>
-        <button class="btn" id="startBtn">开始巡航　 ↗</button>
-        <div class="modes"><button id="endlessBtnMenu">∞ 无尽模式</button><button id="dailyBtn">今日挑战</button></div>
-        <p class="keys"><span class="desktop-help">鼠标或 WASD 移动 · 自动射击 · 长按蓄力<br>Q 炸弹　F 战机技能　R 终极炮　Esc 暂停</span><span class="touch-help">拖动战机或按方向键移动 · 自动射击<br>长按蓄力后松开 · 点击技能键释放</span></p>
-      </section>
-      <section class="vessel">
-        <canvas id="hangar" width="540" height="340"></canvas>
-        <b id="model"></b><p id="passive"></p>
+        <button class="btn" id="startBtn">开始出击 <span>❯❯</span></button>
+        <div class="modes"><button id="endlessBtnMenu">∞　无尽模式</button><button id="dailyBtn">今日挑战</button></div>
+        <p class="keys"><span class="desktop-help">鼠标或 WASD 移动　按住蓄力　空格突进<br>Q 炸弹　F 专属技能　R 终极炮　Esc 暂停</span><span class="touch-help">拖动或按方向键移动，长按蓄力<br>穿过敌弹触发反击，连续击杀进入超频</span></p>
       </section>
       <nav>
-        <button data-page="fleet">机库与研发</button>
-        <button data-page="archive">战绩与图鉴</button>
-        <button data-page="settings">设置与存档</button>
+        <button data-page="fleet">机库研发</button>
+        <button data-page="archive">飞行档案</button>
+        <button data-page="settings">系统设置</button>
       </nav>
     </main>
     <section class="drawer" id="fleet" hidden>
       <button class="back">← 返回</button>
       <button id="standard">装备标准战机</button>
+      <section class="vessel">
+        <canvas id="hangar" width="540" height="340"></canvas>
+        <b id="model"></b><p id="passive"></p>
+      </section>
       <label>出击模块 <select id="module">
         <option value="engine">推进器 · 移速 +0.5</option>
         <option value="armor">装甲 · 生命 +2</option>
@@ -2376,11 +2400,13 @@ function buildMainMenu(){
   document.querySelectorAll('[data-page]').forEach(btn=>btn.onclick=()=>{
     byId('deck').hidden=true;
     byId(btn.dataset.page).hidden=false;
+    if(btn.dataset.page==='fleet')previewShip();
     overlay.scrollTop=0;
   });
   document.querySelectorAll('.back').forEach(btn=>btn.onclick=()=>{
     btn.parentNode.hidden=true;
     byId('deck').hidden=false;
+    byId('credits').textContent=coins;
     previewShip();
     overlay.scrollTop=0;
   });

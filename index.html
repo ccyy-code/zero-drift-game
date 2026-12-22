@@ -3,13 +3,19 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>零界巡航 V6 · 深空异变 · Zero-Drift</title>
+<title>零界巡航 VII · 破晓行动 · Zero-Drift</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="field"><canvas id="c"></canvas></div>
+<div hidden>
+  <img id="atlas" src="art/atlas.webp" alt="">
+  <img id="orbit" src="art/orbit.webp" alt="">
+  <img id="sectors" src="art/sectors.webp" alt="">
+</div>
+<div id="field"><canvas id="sky"></canvas><canvas id="c"></canvas></div>
 <div id="ui">
-  <div id="mission"></div><div id="skill-status"></div>
+  <div id="drive"><span id="drive-label"></span><div><i id="drive-fill"></i></div></div>
+  <div id="mission"></div><div id="dash-status"></div><div id="skill-status"></div>
   <div id="topbar">
     <div class="hud-block"><div class="hud-label">SCORE</div><div class="hud-value" id="scoreVal">000000</div></div>
     <div class="hud-block" style="align-items:center"><div class="hud-label">STAGE</div><div class="hud-value" id="levelVal">01</div></div>
@@ -45,15 +51,15 @@
 <button id="pause-btn" aria-label="暂停游戏">⏸</button>
 <div id="pause-overlay">
   <h2>暂停</h2><p id="perks"></p>
-  <div class="pause-sub">— 游戏已暂停 —</div>
-  <button class="btn" id="resumeBtn" style="margin-bottom:12px">▶ 继续游戏</button>
-  <button class="btn btn-secondary" id="pauseMenuBtn" style="margin-bottom:16px">🏠 退出到主菜单</button>
-  <div style="font-size:11px;color:rgba(0,255,255,0.3);letter-spacing:2px;">ESC 或点击按钮恢复</div>
+  <div class="pause-sub">突进穿过敌弹可反击 · 连杀与擦弹积累超频能量</div>
+  <button class="btn" id="resumeBtn" style="margin-bottom:12px">继续游戏</button>
+  <button class="btn btn-secondary" id="pauseMenuBtn" style="margin-bottom:16px">返回基地</button>
+  <div style="font-size:11px;color:rgba(0,255,255,0.3);letter-spacing:2px;">Esc 继续　/　空格突进</div>
 </div>
 <div id="overlay"></div>
 <div id="choices" role="dialog" aria-label="选择强化"></div>
 <div id="mobile-controls">
-  <div class="dpad"><div class="dpad-btn" id="dpad-up">▲</div><div class="dpad-btn" id="dpad-left">◀</div><div class="dpad-btn" id="dpad-right">▶</div><div class="dpad-btn" id="dpad-down">▼</div></div>
+  <button id="dash-btn">突进</button><div class="dpad"><div class="dpad-btn" id="dpad-up">▲</div><div class="dpad-btn" id="dpad-left">◀</div><div class="dpad-btn" id="dpad-right">▶</div><div class="dpad-btn" id="dpad-down">▼</div></div>
   <div class="actions">
       <button id="skill-btn"></button><button id="ult-btn">终极</button>
       <button id="bomb-btn">炸弹</button>

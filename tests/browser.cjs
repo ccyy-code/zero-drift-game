@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
         const layout=await page.evaluate(()=>{
           const rect=id=>document.getElementById(id).getBoundingClientRect();
           const canvas=document.querySelector('#c');
-          const controls=['pause-btn','hiVal','hp-bar','weapon-display','bombs-display','dpad-left','dpad-right','dpad-up','dpad-down','skill-btn','fire-btn','ult-btn','bomb-btn'];
+          const controls=['pause-btn','hiVal','hp-bar','weapon-display','bombs-display','dpad-left','dpad-right','dpad-up','dpad-down','skill-btn','fire-btn','ult-btn','bomb-btn','dash-btn'];
           const errors=[];
           for(const [index,id] of controls.entries()){
             const box=rect(id);
@@ -66,6 +66,8 @@ const assert=require('node:assert/strict');
       await page.locator('#resumeBtn').click();assert.equal(await page.locator('#pause-overlay').isVisible(),false);
       await checkLayout();
       if(touch){
+        await page.locator('#dash-btn').tap();
+        await page.waitForFunction(()=>Number(document.querySelector('#dash-btn').textContent)>0);
         await page.locator('#bomb-btn').tap();
         await page.waitForFunction(()=>document.querySelector('#bombs-display').textContent.endsWith('2'));
       }

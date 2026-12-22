@@ -1,214 +1,133 @@
-(function (Z) {
+// Source rectangles are the opaque bounds of the nine hulls in the fleet atlas.
+(function(Z){
   'use strict';
-  const tau = Math.PI * 2;
-  const colors = [
-    ['#83faff','#166ab2','#493a95'],
-    ['#fff197','#df4121','#972647'],
-    ['#e6ffff','#178991','#436bc9'],
-    ['#ffc9fe','#8630c2','#452cc1'],
-    ['#fff4ab','#d6882f','#89462d']
-  ];
-  function surface(w,h) {
-    const layer=document.createElement('canvas');
-    layer.width=w;
-    layer.height=h;
-    return layer.getContext('2d');
+  const tiles={
+    default:[38,0,348,371],viper:[461,4,332,369],phoenix:[837,5,413,370],
+    phantom:[48,389,328,336],titan:[416,392,419,327],fighter:[878,388,330,338],
+    heavy:[23,728,377,495],reactor:[412,727,427,442],crown:[844,725,409,492]
+  };
+  const aliases={scout:'fighter',bomber:'heavy',original:'heavy',swarm:'crown',
+    chaos:'reactor',rotlaser:'reactor',cross:'heavy',amalgam:'crown'};
+  const hulls=new Map(),lights=new Map();
+  const atlas=document.getElementById('atlas');
+  const sky=document.getElementById('sky');
+  const tau=Math.PI*2;
+  function surface(w,h){
+    const canvas=document.createElement('canvas');
+    canvas.width=w;
+    canvas.height=h;
+    return canvas.getContext('2d');
   }
-  function radial(c,x,y,r,...stops) {
-    const gradient=c.createRadialGradient(x,y,0,x,y,r);
-    stops.forEach((color,i)=>gradient.addColorStop(i/(stops.length-1),color));
-    c.fillStyle=gradient;
-    c.fillRect(x-r,y-r,2*r,2*r);
-  }
-  function backdrop(w,h,zone) {
-    const c=surface(w,h);
-    const rand=Z.createRng(349+zone);
-    const [rim,sea,haze]=colors[zone];
-    c.fillStyle='#030814';
-    c.fillRect(0,0,w,h);
-    for(let i=0;i<85;i++){
-      const x=rand()*w;
-      const y=h*(.75-.6*x/w+(rand()-.5)*.36);
-      radial(c,x,y,h*(.06+.39*rand()),(i%2?sea:haze)+'21',haze+'00');
-    }
-    for(let i=0;i<w*h/410;i++){
-      c.fillStyle=i%12?'#bcdfff62':'#ffffffce';
-      c.fillRect(rand()*w,rand()*h,1,1);
-    }
-    const r=Math.min(w*.31,h*.34);
-    c.translate(w*(zone%2?.25:.76),h*.36);
-    c.rotate(zone%2?.38:-.32);
-    radial(c,0,0,r*1.55,sea,sea+'af',sea+'00');
-    function rings(front){
-      for(let i=0;i<78;i++){
-        c.strokeStyle=rim+(i%7?'36':'92');
-        c.lineWidth=i%5?.65:1.6;
-        const radius=r*(1.3+rand()*.77);
-        c.beginPath();
-        c.ellipse(0,0,radius,radius*.19,0,front?0:Math.PI,front?Math.PI:tau);
-        c.stroke();
+  function hull(id,flash){
+    const name=aliases[id]||id;
+    const key=name+(flash?'Hit':'');
+    if(!hulls.has(key)){
+      const tile=tiles[name]||tiles.fighter;
+      const size=name==='heavy'||name==='crown'||name==='reactor'?240:112;
+      const layer=surface(size,size);
+      layer.imageSmoothingQuality='high';
+      layer.drawImage(atlas,...tile,0,0,size,size);
+      if(flash){
+        layer.globalCompositeOperation='source-atop';
+        layer.fillStyle='#fff4c28c';
+        layer.fillRect(0,0,size,size);
       }
+      hulls.set(key,layer.canvas);
     }
-    if(zone!==2)rings(false);
-    c.save();
-    c.beginPath();
-    c.arc(0,0,r,0,tau);
-    c.clip();
-    c.fillStyle=sea;
-    c.fillRect(-r,-r,2*r,2*r);
-    for(let i=0;i<240;i++){
-      c.fillStyle=i%2?rim+'26':'#03091e31';
-      c.fillRect(-r,rand()*2*r-r,r*2,rand()*r*.04);
-    }
-    if(zone===3)c.fillStyle='#010210';
-    else {
-      const shade=c.createRadialGradient(r*.32,r*.32,r*.22,r*.32,r*.32,r*1.46);
-      shade.addColorStop(0,'#010615');
-      shade.addColorStop(.62,'#020923e3');
-      shade.addColorStop(.91,sea+'42');
-      shade.addColorStop(1,rim);
-      c.fillStyle=shade;
-    }
-    c.fillRect(-r,-r,2*r,2*r);
-    c.strokeStyle=rim;
-    c.lineWidth=zone===3?6:2;
-    c.stroke();
-    c.restore();
-    if(zone!==2)rings(true);
-    if(zone===2||zone===4){
-      for(let i=0;i<28;i++){
-        c.rotate(tau/28);
-        c.fillStyle=rim+'74';
-        c.fillRect(-r*.015,r*1.15,r*.03,r*(zone===4?.14:rand()*.54));
-      }
-    }
-    return c.canvas;
+    return hulls.get(key);
   }
-  function panel(c,color,...points){
-    c.fillStyle=color;
-    c.beginPath();
-    c.moveTo(points[0],points[1]);
-    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
-    c.closePath();
-    c.fill();
-  }
-  function drone(c,id,tint){
-    for(const side of [-1,1]){
-      c.save();
-      c.scale(side,1);
-      if(id==='heavy'||id==='bomber'){
-        panel(c,'#24223a',0,-24,18,-15,25,7,13,21,0,16);
-        panel(c,tint,5,-25,19,-15,24,1,11,-5);
-        panel(c,'#8790aa',12,-1,22,4,13,18,8,12);
-        if(id==='heavy'){
-          c.fillStyle=tint;
-          c.fillRect(19,-20,6,32);
-          c.fillRect(13,-27,4,18);
-        }
-      }else{
-        panel(c,tint,0,-25,7,-12,25,-19,14,13,0,19);
-        panel(c,'#3d2448',0,-14,9,-4,21,-14,8,11,0,16);
-        if(id==='scout')panel(c,tint,3,5,17,18,6,23);
-      }
-      c.restore();
-    }
-    c.fillStyle=tint;
-    c.beginPath();
-    c.arc(0,0,id==='bomber'?11:7,0,tau);
-    c.fill();
-    c.fillStyle='#fff';
-    c.fillRect(-3,-4,6,8);
-  }
-  function craft(c,id,tint){
-    if(!Object.hasOwn(Z.config.SHIPS,id)){
-      drone(c,id,tint);
+  Z.drawShip=function(c,id,tint,w,h){
+    if(!atlas.naturalWidth){
+      c.fillStyle=tint;
+      c.beginPath();c.moveTo(0,-h/2);c.lineTo(w/2,h/2);c.lineTo(0,h*.28);c.lineTo(-w/2,h/2);c.fill();
       return;
     }
-    const sweep={viper:-16,phoenix:4,phantom:17,titan:-5}[id]??11;
-    for(const side of [-1,1]){
-      c.save();
-      c.scale(side,1);
-      panel(c,'#172b45',0,-25,9,-6,24,sweep,27,20,12,15,6,21,0,16);
-      panel(c,tint,6,-5,23,sweep,26,17,12,11);
-      panel(c,'#e4f6ff',5,-8,21,sweep+1,8,6);
-      panel(c,'#304761',9,5,21,sweep+5,24,16,12,10);
-      panel(c,'#829eb9',6,-6,12,-1,10,18,5,13);
-      panel(c,'#14263f',7,-1,10,1,9,16,6,16);
-      c.fillStyle=tint;
-      c.fillRect(6,15,4,2);
-      c.fillRect(19,sweep-3,2,9);
-      if(id==='titan'){
-        c.fillStyle='#8c9eb9';
-        c.fillRect(14,-15,10,33);
-        c.fillStyle=tint;
-        c.fillRect(17,-19,4,28);
-      }
-      if(id==='phoenix')panel(c,tint,11,9,31,-10,24,6,30,4,20,17);
-      if(id==='phantom')panel(c,tint,7,9,17,-21,15,6,12,15);
-      panel(c,side===1?'#7292ae':'#eaf9ff',0,-29,6,-3,5,14,0,9);
-      c.restore();
+    c.drawImage(hull(id,tint==='#fff'),-w/2,-h/2,w,h);
+  };
+  Z.preview=function(c,id){
+    if(!atlas.naturalWidth)return;
+    const tile=tiles[id];
+    const scale=268/Math.max(tile[2],tile[3]);
+    const w=tile[2]*scale,h=tile[3]*scale;
+    c.clearRect(0,0,540,340);
+    c.save();
+    c.translate(270,170);
+    c.rotate(.42);
+    c.drawImage(atlas,...tile,-w/2,-h/2,w,h);
+    c.restore();
+  };
+  function light(color){
+    if(!lights.has(color)){
+      const layer=surface(64,64);
+      const glow=layer.createRadialGradient(32,32,0,32,32,32);
+      glow.addColorStop(0,'#fff');
+      glow.addColorStop(.22,color);
+      glow.addColorStop(1,'transparent');
+      layer.fillStyle=glow;
+      layer.fillRect(0,0,64,64);
+      lights.set(color,layer.canvas);
     }
-    panel(c,'#03172b',0,-17,4,-2,0,7,-4,-2);
-    panel(c,tint,0,-13,2,-3,0,3,-2,-3);
-    c.fillStyle='#fff';
-    c.fillRect(-1,-9,1.5,6);
+    return lights.get(color);
   }
-  const sprites=new Map();
-  function sprite(key,paint){
-    if(!sprites.has(key)){
-      const c=surface(80,80);
-      c.translate(40,40);
-      paint(c);
-      sprites.set(key,c.canvas);
-    }
-    return sprites.get(key);
+  Z.flare=function(c,x,y,w,h,color){
+    if(!atlas.naturalWidth)return;
+    c.drawImage(light(color),x-w/2,y-h/2,w,h);
+  };
+  let sector=-1;
+  function paintSky(zone){
+    const source=document.getElementById(zone?'sectors':'orbit');
+    if(!source.naturalWidth)return;
+    const columns=zone?2:1;
+    const w=Math.floor(source.naturalWidth/columns),h=Math.floor(source.naturalHeight/columns);
+    sky.width=w-4;
+    sky.height=h-4;
+    const x=zone?(zone-1)%2*w:0;
+    const y=zone>2?h:0;
+    sky.getContext('2d').drawImage(source,x+2,y+2,w-4,h-4,0,0,w-4,h-4);
+    sector=zone;
   }
-  let sky,skyZone;
+  // Independent coordinates avoid visible rows at common viewport sizes.
+  const stars=Array.from({length:110},(_,i)=>({
+    x:Math.sin(i*71.753)*3971%1+.5,
+    y:Math.cos(i*41.273)*5347%1+.5,
+    layer:i%3+1
+  }));
   Z.scene=function(c,w,h,zone,time,low){
-    if(!document.createElement)return;
-    const scale=Math.min(1,1440/w,960/h);
-    const width=Math.round(w*scale),height=Math.round(h*scale);
-    if(!sky||zone!==skyZone||sky.width!==width||sky.height!==height){
-      sky=backdrop(width,height,zone);
-      skyZone=zone;
-      sky.id='sky';
-      sky.setAttribute('aria-hidden','true');
-      const previous=document.getElementById('sky');
-      if(previous)previous.replaceWith(sky);
-      else c.canvas.before(sky);
-    }
+    if(sector!==zone)paintSky(zone);
     c.clearRect(0,0,w,h);
-    c.fillStyle='#ceeaff99';
-    for(let i=1;i<=(low?38:125);i++){
-      const layer=i%3+1;
-      c.fillRect((i*7919.7)%w,(i*1219+time*layer*.49)%h,layer*.55,layer);
+    c.fillStyle='#cff5ff99';
+    for(let i=1;i<=(low?35:110);i++){
+      const {x,y,layer}=stars[i-1];
+      c.fillRect(((x+1)%1)*w,((y+1)*h+time*layer*.84)%h,layer*.46,layer*1.45);
     }
   };
-  Z.craft=craft;
-  Z.drawShip=function(c,id,tint,w,h){
-    if(!document.createElement)return;
-    const hull=sprite(id+tint,layer=>craft(layer,id,tint));
-    c.drawImage(hull,-w*.8,-h*.74,w*1.6,h*1.6);
-  };
+  let hostile;
+  function hostileShot(){
+    const layer=surface(64,64);
+    layer.drawImage(light('#ff302d'),0,0);
+    for(const [r,color] of [[13,'#ff5537'],[7.5,'#fff7ac']]){
+      layer.fillStyle=color;
+      layer.beginPath();
+      layer.arc(32,32,r,0,tau);
+      layer.fill();
+    }
+    return layer.canvas;
+  }
   Z.drawShots=function(c,bullets,low){
-    if(!document.createElement)return;
     for(const b of bullets){
-      const hostile=b.owner==='enemy';
-      const color=hostile?'#ff455c':b.color;
-      const shot=sprite(low?color+"lite":color,layer=>{
-        if(!low)radial(layer,0,0,40,color,color+(color.length===4?'4':'44'),'#00000000');
-        layer.fillStyle=color;
-        layer.beginPath();
-        layer.arc(0,0,14,0,tau);
-        layer.fill();
-        layer.fillStyle='#fffce8';
-        layer.beginPath();
-        layer.arc(0,0,8,0,tau);
-        layer.fill();
-      });
-      const size=b.r*2.7;
-      const length=hostile?size:size*(b.stretch||1.45);
-      c.drawImage(shot,b.x-size,b.y-length,size*2,length*2);
+      if(b.owner==='enemy'){
+        if(!hostile)hostile=hostileShot();
+        const size=b.r*5;
+        c.drawImage(hostile,b.x-size/2,b.y-size/2,size,size);
+      }else{
+        const length=b.stretch?28:15;
+        if(!low)c.drawImage(light(b.color),b.x-b.r*1.6,b.y-length,b.r*3.2,length*2);
+        c.strokeStyle=b.color;
+        c.lineWidth=b.r*.94;
+        c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.vx,b.y-b.vy);c.stroke();
+        c.fillStyle='#edffff';
+        c.fillRect(b.x-1,b.y-2,2,5);
+      }
     }
   };
 })(globalThis.ZeroDrift);
